@@ -1,0 +1,72 @@
+"""Testa o manipulador SDL da versão incluída aqui com eventos sintéticos."""
+from pathlib import Path
+import tempfile, subprocess, sys
+root=Path(__file__).resolve().parent
+orig=(root/'guia_bestcine.inc').read_text('utf8')
+event=orig[orig.index('static int bcGradeEvento('):orig.index('static void bcDesenharJogos(')]
+mock=r'''
+#define main cenarios_de_foco
+#include "teste_foco.c"
+#undef main
+typedef int SDL_Keycode;
+typedef struct {int type; struct { int repeat; struct {int sym, scancode;} keysym; } key; } SDL_Event;
+enum { SDL_KEYUP=1,SDL_KEYDOWN,SDLK_RETURN,SDLK_KP_ENTER,SDLK_AC_BACK,SDLK_ESCAPE,
+       SDLK_BACKSPACE,SDLK_DELETE,NV_SCANCODE_BACK,SDLK_UP,SDLK_DOWN,SDLK_LEFT,SDLK_RIGHT,
+       SDLK_PAGEUP,SDLK_PAGEDOWN };
+int bcOkLongo,bcJogoSel,bcJogoAberto=-1,bcJogoChipSel,bcSportChipFoco,bcTopoFoco;
+int saiu,atualizou;
+#define SDL_GetTicks() 123
+#define bcJogosVisiveisN() 0
+#define bcJogoAbrirChip(...)
+#define bcJogosVisivelIdx(i) 0
+#define bcJogoChipsObter(...) 0
+#define pedirCanal(c) (pediuCanal++)
+#define bcPonteiroSportAtivar(...)
+#define bcAreaDireitaTemItens() (bcListaN()>0)
+#define buscaAbrir() (buscaEstado=1)
+#define bcJogosIniciar(i)
+#define glem_aviso_curto(s)
+#define guia_recarregar(i) (atualizou++)
+#define sair() (saiu++)
+#define bcAjustarFoco()
+#define bcTotalCats() 4
+#define bcPosDaCat(i) (i)
+#define bcSelecionarPos(i) bcSelecionarCat(i)
+#define bcJogosSportChips(...) 0
+#include "medidas_sem_video.h"
+'''
+cases=r'''
+static void tecla(int k,int tipo) {
+  SDL_Event e={0};e.type=tipo;e.key.keysym.sym=k;assert(bcGradeEvento(&e));
+}
+#define mover(k) tecla(SDLK_##k,SDL_KEYDOWN)
+#define soltar() tecla(SDLK_RETURN,SDL_KEYUP)
+int main(void){
+  bcZona=1;nCanais=4;
+  mover(RIGHT);mover(RIGHT);mover(RIGHT);assert(bcGridFoco==2);
+  mover(DOWN);assert(bcGridFoco==3);
+  mover(DOWN);assert(bcGridFoco==3);
+  mover(UP);assert(bcGridFoco==0);
+  mover(LEFT);assert(bcZona==0);
+  mover(UP);assert(bcZona==2 && !bcTopoFoco);
+  mover(RETURN);soltar();assert(buscaEstado==1);buscaEstado=0;
+  mover(RIGHT);mover(RETURN);soltar();assert(atualizou==1);
+  mover(DOWN);assert(bcZona==1);
+  mover(RETURN);assert(!pediuCanal);bcOkLongo=1;soltar();assert(!pediuCanal);
+  mover(RETURN);soltar();assert(pediuCanal==1);
+  mover(PAGEDOWN);assert(bcGridFoco==3);
+  mover(PAGEUP);assert(bcGridFoco==0);
+  mover(AC_BACK);assert(saiu==1);
+  puts("OK: setas, ultima linha parcial, categorias, busca, atualizar, OK curto/longo, paginas, voltar.");
+  return 0;
+}
+'''
+with tempfile.TemporaryDirectory() as tmp:
+    path=Path(tmp)
+    (path/'medidas_sem_video.h').write_text(orig[:orig.index('#define BC_CAT_TODOS')],'utf8')
+    c=path/'controle.c'
+    c.write_text(mock+event+cases,'utf8')
+    for arq in (root/'teste_foco.c',c):
+        exe=path/(arq.stem+'.exe')
+        subprocess.run([*sys.argv[1:],'-I',str(root),str(arq),'-o',str(exe)],check=True)
+        subprocess.run([str(exe)],check=True)
