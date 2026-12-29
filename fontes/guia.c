@@ -340,7 +340,7 @@ static int bcGradeAtiva(void);
 static GCanal *bcCanalEmFoco(void);
 static int bcPodePrever(void);
 static void bcFocarId(const char *id, int externo);
-static GfxRect bcJanela(void) { return (GfxRect){1192, 150, 672, 378}; }
+static GfxRect bcJanela(void);
 static const char *bcDescProgramacao(const GCanal *c);
 static void bcGradeAbrir(void);
 static void bcGradeEntrar(void);

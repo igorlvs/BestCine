@@ -804,11 +804,11 @@ static void desenhaRodape(const MenuGeo *g, float e, float alpha, float foco, fl
       // Aspecto real da foto (#388): com 1.0 uma foto retangular era esticada
       // no quadrado; GFX_AVATAR recorta em cover sem cair em contain.
       gfx_tex_aspect_atual = tex_aspecto(p->avatarUrl);
-      gfx_rect(av, tex, GFX_AVATAR, 0, 0, 0, 0.5f, 0, 0, 0, alpha);
+      gfx_rect(av, tex, GFX_AVATAR, 0, .28f, 0, 0, 0, 0, 0, alpha);
       gfx_tex_aspect_atual = 0.0f;
     } else {
       corAvatar(p ? p->corHex : NULL, &cr, &cg, &cb);
-      gfx_cor(av, 0.5f, cr, cg, cb, alpha);
+      gfx_cor(av, .28f, cr, cg, cb, alpha);
       inicialDe(p ? p->nome : NULL, ini, sizeof ini);
       { TxtLinha l = txt_linha(TXT_V2_KBD18, ini, 255, 255, 255, 255);
         txt_desenhar_alpha(l, av.x + (av.w - l.w) * 0.5f,
@@ -1274,13 +1274,13 @@ static void tvAvatar(GfxRect av, float alfa) {
   GLuint tex = (p && p->avatarUrl[0]) ? tex_obter_larg(p->avatarUrl, av.w) : 0;
   if (tex) {
     gfx_tex_aspect_atual = tex_aspecto(p->avatarUrl);
-    gfx_rect(av, tex, GFX_AVATAR, 0, 0, 0, 0.5f, 0, 0, 0, alfa);
+    gfx_rect(av, tex, GFX_AVATAR, 0, .28f, 0, 0, 0, 0, 0, alfa);
     gfx_tex_aspect_atual = 0.0f;
   } else {
     float cr, cg, cb;
     char ini[16];
     corAvatar(p ? p->corHex : NULL, &cr, &cg, &cb);
-    gfx_cor(av, 0.5f, cr, cg, cb, alfa);
+    gfx_cor(av, .28f, cr, cg, cb, alfa);
     tvIniciais(p ? p->nome : NULL, ini, sizeof ini);
     { TxtLinha l = txt_linha(TXT_CAPTION2, ini, 255, 255, 255, 255);
       txt_desenhar_alpha(l, av.x + (av.w - l.w) * 0.5f, av.y + (av.h - l.h) * 0.5f, alfa); }
@@ -1781,6 +1781,15 @@ static void topoCapsula(const TopoCapsula *c, float x0, float y, int foco, float
   if (foco) gfx_anel(r, .5f, 2, 1, 1, 1, .86f*ca);
 }
 
+// Onde o quadrado do perfil pousa, em pixels de 1920x1080: o destino da
+// passagem entre a escolha de perfil e a Home (perfilsel_passagem).
+int bc_menu_avatar(GfxRect *r) {
+  float e = NV_MENU_ESCALA;
+  if (!topo()) return 0;
+  *r = (GfxRect){ (TOPO_X + TOPO_TRILHA) * e, (TOPO_Y + TOPO_TRILHA) * e, TOPO_PILULA_H * e, TOPO_PILULA_H * e };
+  return 1;
+}
+
 static void topoDesenhar(void) {
   TopoTira t;
   int k;
@@ -1791,7 +1800,7 @@ static void topoDesenhar(void) {
   x0 = floorf((NV_TELA_W - t.larg) * 0.5f);   // compacta e centrada na tela
   y = TOPO_CY - TOPO_PILULA_H * 0.5f;
   g.x = x0 - TOPO_TRILHA; g.y = TOPO_Y; g.w = t.larg + 2.0f * TOPO_TRILHA; g.h = TOPO_H; g.raio = TOPO_H * 0.5f;
-  gAv.x = TOPO_X; gAv.y = TOPO_Y; gAv.w = gAv.h = TOPO_H; gAv.raio = TOPO_H * 0.5f;
+  gAv.x = TOPO_X; gAv.y = TOPO_Y; gAv.w = gAv.h = TOPO_H; gAv.raio = TOPO_PILULA_H * .28f + TOPO_TRILHA;
   // Fechada vale a opacidade que a tela pediu (0 fora da home); abrindo ela
   // nasce pela rampa do veu, e fechando volta para la.
   a = fmaxf(tvPilAlfa, anim_suave(desliza));
@@ -1814,7 +1823,7 @@ static void topoDesenhar(void) {
   // trilha (CHIP_D = TAB_PILL_H); em foco ganha o aro claro.
   fAv = focos ? animFoco[MENU_RODAPE] : 0.0f;
   tvAvatar((GfxRect){ gAv.x + TOPO_TRILHA, gAv.y + TOPO_TRILHA, TOPO_PILULA_H, TOPO_PILULA_H }, a);
-  if (fAv > 0.01f) gfx_vidro_borda((GfxRect){ gAv.x, gAv.y, gAv.w, gAv.h }, 0.5f, .75f * fAv * a);
+  if (fAv > 0.01f) gfx_vidro_borda((GfxRect){ gAv.x, gAv.y, gAv.w, gAv.h }, gAv.raio / gAv.h, .75f * fAv * a);
   if (ponteiro_ativo() && a > 0.5f) ponteiro_alvo(gAv.x, gAv.y, gAv.w, gAv.h, ponteiroLinha, NULL, MENU_RODAPE, 0);
   gfx_recorte(g.x, g.y, g.w, g.h);
   // As capsulas por BAIXO dos rotulos: selecao, e o foco por cima dela.

@@ -1,9 +1,10 @@
 """Testa o manipulador SDL da versão incluída aqui com eventos sintéticos."""
 from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
 import tempfile, subprocess, sys
 root=Path(__file__).resolve().parent
 orig=(root/'guia_bestcine.inc').read_text('utf8')
-event=orig[orig.index('static int bcGradeEvento('):orig.index('static void bcDesenharJogos(')]
+event=orig[orig.index('static int bcGradeEvento('):orig.index('#include "guia_vidro.inc"')]
 mock=r'''
 #define main cenarios_de_foco
 #include "teste_foco.c"
@@ -33,6 +34,10 @@ int saiu,atualizou;
 #define bcPosDaCat(i) (i)
 #define bcSelecionarPos(i) bcSelecionarCat(i)
 #define bcJogosSportChips(...) 0
+#include <math.h>
+#ifndef NV_TELA_W
+#define NV_TELA_W 1920.0f
+#endif
 #include "medidas_sem_video.h"
 '''
 cases=r'''
@@ -42,7 +47,16 @@ static void tecla(int k,int tipo) {
 #define mover(k) tecla(SDLK_##k,SDL_KEYDOWN)
 #define soltar() tecla(SDLK_RETURN,SDL_KEYUP)
 int main(void){
-  bcZona=1;nCanais=4;
+  bcZona=1;
+  if (BC_COLS==4) {                 // tela larga: quatro canais por linha
+    nCanais=6;
+    mover(RIGHT);mover(RIGHT);mover(RIGHT);mover(RIGHT);assert(bcGridFoco==3);
+    mover(DOWN);assert(bcGridFoco==5);mover(UP);assert(bcGridFoco==1);
+    mover(LEFT);mover(LEFT);assert(bcZona==0);
+    puts("OK: tela larga com quatro colunas.");
+    return 0;
+  }
+  nCanais=4;
   mover(RIGHT);mover(RIGHT);mover(RIGHT);assert(bcGridFoco==2);
   mover(DOWN);assert(bcGridFoco==3);
   mover(DOWN);assert(bcGridFoco==3);
@@ -66,7 +80,15 @@ with tempfile.TemporaryDirectory() as tmp:
     (path/'medidas_sem_video.h').write_text(orig[:orig.index('#define BC_CAT_TODOS')],'utf8')
     c=path/'controle.c'
     c.write_text(mock+event+cases,'utf8')
-    for arq in (root/'teste_foco.c',c):
-        exe=path/(arq.stem+'.exe')
-        subprocess.run([*sys.argv[1:],'-I',str(root),str(arq),'-o',str(exe)],check=True)
-        subprocess.run([str(exe)],check=True)
+    nota=(root/'reacao.c').read_text('utf8')
+    (path/'nota_extraida.inc').write_text(nota[nota.index('static int folhaAtiva('):nota.index('int reacao_evento(const SDL_Event')],'utf8')
+    def rodar(item):
+        nome,arq,extra=item
+        exe=path/(nome+'.exe')
+        subprocess.run([*sys.argv[1:],*extra,'-I',str(root),'-I',tmp,str(arq),'-o',str(exe)],check=True)
+        return subprocess.run([str(exe)],check=True,capture_output=True,text=True,encoding='utf8').stdout
+    casos=[('nota',root/'teste_nota.c',[]),('foco',root/'teste_foco.c',[]),('mosaico',root/'teste_mosaico.c',[]),
+           ('controle',c,[]),('controle_largo',c,['-DNV_TELA_W=2340.0f'])]
+    with ThreadPoolExecutor(5) as fila:
+        for saida in fila.map(rodar,casos):
+            print('\n'.join(l for l in saida.splitlines() if not l.startswith('[')))

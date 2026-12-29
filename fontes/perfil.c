@@ -785,15 +785,15 @@ static void avatarEu(GfxRect av, int anel, float a) {
   float ar, ag, ab;
   GLuint tx = dados.avatar[0] ? tex_obter_larg(dados.avatar, av.w + 40.0f) : 0;
   acento(&ar, &ag, &ab);
-  if (anel) gfx_anel_fora(av, 0.5f, 5.0f, 3.0f, ar, ag, ab, a);
+  if (anel) gfx_anel_fora(av, .28f, 5.0f, 3.0f, ar, ag, ab, a);
   if (tx) {
-    gfx_rect(av, 0, GFX_DISCO, 0, 0, 0, 0, .09f, .09f, .10f, a);
+    gfx_cor(av, .28f, .09f, .09f, .10f, a);
     gfx_tex_aspect_atual = tex_aspecto(dados.avatar);
-    gfx_rect(av, tx, GFX_AVATAR, 0, 0, 0, 0, 1, 1, 1, a);
+    gfx_rect(av, tx, GFX_AVATAR, 0, .28f, 0, 0, 1, 1, 1, a);
     gfx_tex_aspect_atual = 0;
     return;
   }
-  gfx_rect(av, 0, GFX_DISCO, 0, 0, 0, 0, .486f, .361f, 1.0f, a);
+  gfx_cor(av, .28f, .486f, .361f, 1.0f, a);
   { const char *nm = dados.nome[0] ? dados.nome : dados.usuario;
     char ini[8] = "";
     if (nm[0]) {

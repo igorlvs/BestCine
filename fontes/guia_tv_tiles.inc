@@ -1,22 +1,45 @@
 // Interface em coordenadas lógicas 1080p. A moldura e o destino de vídeo
 // usam a mesma caixa. O foco sempre ganha um contorno além da cor.
-#define TV_BRANCO 0xf8faff
-#define TV_SUB 0xb4c3d8
-#define TV_MENTA 0xa0e4d9
-#define TV_AZUL 0x172439
-#define TV_RGB(c) (((c)>>16)&255),(((c)>>8)&255),((c)&255)
-static void tvBloco(GfxRect r, float raio, unsigned c, float a) {
-  gfx_cor(r, raio/r.h, ((c>>16)&255)/255.f, ((c>>8)&255)/255.f, (c&255)/255.f, a);
+// O que está em movimento no guia: o tile que ganha foco cresce, o que perde
+// volta, e a luz do fundo caminha para o tom do canal.
+static struct {
+  Uint32 antes; int foco, solto; char canal[80];
+  float sobe, desce, r, g, b, info;
+} tvMov = {0,-1,-1,"",1,0,.25f,.42f,.72f,1};
+static const unsigned tvPaleta[8]={0x5b86c9,0x7f7fd0,0x46a7ad,0xc07a96,0x5a78cf,0x6b94c4,0x9a78bf,0x4aa0a0};
+static unsigned tvTom(const char *nome) {
+  unsigned tom=0;
+  for (const unsigned char *p=(const unsigned char*)nome; p && *p; ++p) tom=tom*31+*p;
+  return tvPaleta[tom%8];
 }
-static void tvTexto(TxtEstilo estilo, const char *s, float x, float centro, float w,
-                    unsigned cor, float a, int alinhar) {
-  if (!s || !*s || w <= 0) return;
-  TxtLinha l = txt_linha_corta(estilo, s, TV_RGB(cor), 255, w);
-  txt_desenhar_alpha(l, x + (w-l.w)*alinhar*.5f, centro-l.h*.5f, a);
+static void tvAndar(GCanal *c, Uint32 agora) {
+  int novo=!tvMov.antes || agora-tvMov.antes>400, semMov=ajustes_animacoes_reduzidas();
+  float dt=novo?0:fminf(.05f,(agora-tvMov.antes)/1000.f), k;
+  int foco=bcZona==1?bcGridFoco:-1;
+  unsigned tom=c?tvTom(c->nome):0x406bb8;
+  tvMov.antes=agora?agora:1;
+  if (foco!=tvMov.foco) { tvMov.solto=tvMov.foco; tvMov.desce=tvMov.sobe; tvMov.foco=foco; tvMov.sobe=0; }
+  if (strncmp(tvMov.canal,c?c->nome:"",sizeof tvMov.canal-1)) {
+    snprintf(tvMov.canal,sizeof tvMov.canal,"%s",c?c->nome:""); tvMov.info=0;
+  }
+  if (novo || semMov) { tvMov.sobe=tvMov.info=1; tvMov.desce=0; }
+  else {
+    tvMov.sobe=anim_mola(tvMov.sobe,1,dt,20);
+    tvMov.desce=anim_mola(tvMov.desce,0,dt,16);
+    tvMov.info=anim_mola(tvMov.info,1,dt,11);
+  }
+  k=novo?1:1-expf(-dt*4);
+  tvMov.r+=(((tom>>16)&255)/255.f-tvMov.r)*k;
+  tvMov.g+=(((tom>>8)&255)/255.f-tvMov.g)*k;
+  tvMov.b+=((tom&255)/255.f-tvMov.b)*k;
 }
-static void tvFoco(GfxRect r, float a) {
-  GfxRect f = {r.x-5,r.y-5,r.w+10,r.h+10};
-  gfx_anel(f, 24/f.h, 4.5f, 1,1,1,a);
+static void tvFundo(void) {
+  GfxRect tela={0,0,NV_TELA_W,NV_TELA_H};
+  tvBloco(tela,0,0x070a15,1);
+  if (gfx_efeitos_minimos()) return;
+  gfx_luz_canto(tela,0,NV_TELA_W*.80f,NV_TELA_H*.22f,980,tvMov.r,tvMov.g,tvMov.b,.40f);
+  gfx_luz_canto(tela,0,NV_TELA_W*.36f,NV_TELA_H*1.02f,900,.42f,.40f,.74f,.26f);
+  gfx_luz_canto(tela,0,NV_TELA_W*.03f,NV_TELA_H*.10f,760,.30f,.62f,.68f,.24f);
 }
 static void tvBarra(float x, float y, float w, float h, float p, float a) {
   tvBloco((GfxRect){x,y,w,h},h*.5f,TV_BRANCO,.21f*a);
@@ -53,10 +76,7 @@ static void tvAgora(GCanal *c, time_t t, TvGrade *g) {
 
 static void tvTopo(float a, time_t t) {
   char buf[96];
-  for (int i=0;i<4;i++) tvBloco((GfxRect){56+24*(i%2),58+24*(i/2),20,20},5,
-                                 i==0 ? TV_MENTA : i==3 ? 0x507eff : 0x57bafc,a);
-  tvTexto(TXT_ILHA_TITULO,"Guia de TV",118,80,232,TV_BRANCO,a,0);
-  tvBloco((GfxRect){351,56,2,48},1,TV_SUB,.22f*a);
+  tvTexto(TXT_ILHA_TITULO,"Guia de TV",60,80,290,TV_BRANCO,a,0);
   tvTexto(TXT_HEADLINE,bcCatNome(bcCatSel),BC_MAIN_X+10,65,650,TV_BRANCO,a,0);
   if (bcCatSel==BC_CAT_JOGOS) snprintf(buf,sizeof buf,"%d jogos",bcCatContagem(bcCatSel));
   else if (estado==G_BAIXANDO) snprintf(buf,sizeof buf,"%s",nCanais?"Atualizando canais…":"Carregando canais…");
@@ -65,18 +85,20 @@ static void tvTopo(float a, time_t t) {
   tvTexto(TXT_HERO_META,buf,BC_MAIN_X+10,102,660,TV_SUB,a,0);
   for (int i=0;i<2;i++) {
     int foco=bcZona==2 && bcTopoFoco==i;
-    GfxRect r={1292+190*i,50,i?206:174,60};
+    GfxRect r={1292+BC_LARGO+BC_EXTRA+190*i,50,i?206:174,60};
     if (a>.99f) ponteiro_alvo_faixa(r.x,r.y,r.w,r.h,0,NV_TELA_H,
                                      bcPonteiroTopoFocar,bcPonteiroTopoAtivar,i,0);
-    tvBloco(r,20,foco?0x3e5c89:TV_AZUL,a);
-    if (foco) tvFoco(r,a);
-    gfx_icone((GfxRect){r.x+22,67,26,26},i?"aj_rotate-cw":"aj_search",1,1,1,a);
-    tvTexto(TXT_ILHA_NOME,i?"Atualizar":"Buscar",r.x+62,80,r.w-70,TV_BRANCO,a,0);
+    if (foco) { tvBloco(r,30,TV_GELO,a); }
+    else tvVidro(r,30,.55f,TV_AZUL,a);
+    float ic=foco?.075f:1;
+    gfx_icone((GfxRect){r.x+24,67,26,26},i?"aj_rotate-cw":"aj_search",ic,ic,ic,a);
+    tvTexto(TXT_ILHA_NOME,i?"Atualizar":"Buscar",r.x+64,80,r.w-72,foco?TV_TINTA:TV_BRANCO,a,0);
   }
   fmtHora(t,buf,sizeof buf);
-  tvTexto(TXT_HEADLINE,buf,1702,80,162,TV_BRANCO,a,2);
+  tvTexto(TXT_HEADLINE,buf,1702+BC_LARGO+BC_EXTRA,80,162,TV_BRANCO,a,2);
 }
 static void tvCategorias(float a) {
+  tvFolha((GfxRect){BC_SIDE_X-14,BC_CAT_TOP-16,BC_SIDE_W+28,BC_CAT_BOT-BC_CAT_TOP+32},32,a);
   gfx_recorte(BC_SIDE_X-8,BC_CAT_TOP-7,BC_SIDE_W+16,BC_CAT_BOT-BC_CAT_TOP+14);
   for (int i=0;i<bcTotalCats();i++) {
     float y=BC_CAT_TOP+i*(BC_CAT_ROW+BC_CAT_GAP)-bcRolCat;
@@ -87,16 +109,18 @@ static void tvCategorias(float a) {
     if (a>.99f) ponteiro_alvo_faixa(r.x,y,r.w,r.h,BC_CAT_TOP,BC_CAT_BOT,
                                      bcPonteiroCatFocar,bcPonteiroCatAtivar,i,0);
     if (sel) {
-      tvBloco(r,18,foco?0x3e5c89:0x163649,a);
-      if (foco) tvFoco(r,a);
-      else tvBloco((GfxRect){r.x+7,y+15,5,31},2.5f,TV_MENTA,a);
+      if (foco) tvBloco(r,20,TV_GELO,a);
+      else {
+        tvBloco(r,20,TV_BRANCO,.13f*a);
+        tvBloco((GfxRect){r.x+7,y+BC_CAT_ROW*.5f-14,5,28},2.5f,TV_MENTA,a);
+      }
     }
     char cnt[20];
     snprintf(cnt,sizeof cnt,"%d",bcCatContagem(cat));
-    unsigned cor=foco?TV_BRANCO:sel?TV_MENTA:0xd9e3f3;
+    unsigned cor=foco?TV_TINTA:sel?TV_BRANCO:0xd9e3f3;
     float nx=r.x+20;
     if (cat==BC_CAT_REC || cat==BC_CAT_JOGOS) {
-      gfx_icone((GfxRect){nx,y+19,22,22},cat==BC_CAT_REC?"aj_clock":"aj_calendar",.8f,.94f,1,a);
+      gfx_icone((GfxRect){nx,y+19,22,22},cat==BC_CAT_REC?"aj_clock":"aj_calendar",foco?.07f:.8f,foco?.075f:.94f,foco?.086f:1,a);
       nx+=31;
     }
     tvTexto(sel?TXT_ILHA_NOME:TXT_CAPTION,cat==BC_CAT_REC?"Recentes":bcCatNome(cat),nx,y+30,r.x+r.w-68-nx,cor,a,0);
@@ -106,16 +130,15 @@ static void tvCategorias(float a) {
   gfx_sem_recorte();
 }
 static void tvTile(GCanal *c, GfxRect r, int idx, time_t t, float a) {
-  static const unsigned paleta[]={0x283c5b,0x393959,0x1b4049,0x503649,0x293655,0x30435a,0x423556,0x22424d};
-  int foco=bcZona==1 && idx==bcGridFoco;
-  unsigned tom=0;
-  for (const unsigned char *p=(const unsigned char*)c->nome; *p; ++p) tom=tom*31+*p;
-  tvBloco(r,19,foco?0x405f92:paleta[tom%8],a);
-  if (!gfx_efeitos_minimos()) {
-    gfx_luz_canto(r,19/r.h,r.w*.18f,0,r.w*.95f,.72f,.81f,1,.17f*a);
-    gfx_anel(r,19/r.h,1.6f,.80f,.89f,1,.21f*a);
-  }
-  if (foco) tvFoco(r,bcOkDesde?.68f*a:a);
+  float f=idx==tvMov.foco?tvMov.sobe:idx==tvMov.solto?tvMov.desce:0, raio=22;
+  unsigned tom=tvTom(c->nome);
+  r.x-=5*f; r.y-=5*f; r.w+=10*f; r.h+=10*f;
+  // Vidro tingido de leve pela cor do canal, com a luz entrando por cima.
+  tvVidro(r,raio,.38f+.30f*f,TV_AZUL,a);
+  tvBloco(r,raio,tom,(.15f+.20f*f)*a);
+  if (!gfx_efeitos_minimos())
+    gfx_luz_canto(r,raio/r.h,r.w*.5f,0,r.w*.80f,1,1,1,(.07f+.12f*f)*a);
+  if (f>.01f) gfx_anel(r,raio/r.h,4,.957f,.973f,1,f*(bcOkDesde && idx==tvMov.foco?.62f:1)*a);
   guia_logo_desenhar(logoDe(c),c->nome,(GfxRect){r.x+22,r.y+9,r.w-44,88},174,77,1,a);
   if (c->fav) tvTexto(TXT_ILHA_NOME,"★",r.x+r.w-38,r.y+23,32,0xffdc61,a,1);
   TvGrade g;
@@ -127,19 +150,22 @@ static void tvTile(GCanal *c, GfxRect r, int idx, time_t t, float a) {
 }
 static void tvPainel(GCanal *c, time_t t, float a) {
   GfxRect v=bcJanela();
-  float x=v.x, w=v.w;
+  float x=v.x, w=v.w, af=a, d=v.h-378;
+  tvFolha((GfxRect){v.x-18,v.y-18,v.w+36,BC_CAT_BOT+16-v.y+18},36,a);
   int exibir=c && bcZona==1 && !buscaEstado && !menu_aberto();
   int ativo=exibir && player_mini_no_guia_ativo() && !strcmp(c->id,player_id_canal());
   int pronto=ativo && video_pronto() && !player_carregando() && !player_janela_animando(NULL,NULL,NULL,NULL);
   if (pronto) {
     gfx_furo_raio(v,24/v.h);
-    tvBloco((GfxRect){x+22,v.y+21,120,38},12,0xcb2444,a);
-    tvTexto(TXT_ILHA_SEG,"AO VIVO",x+22,v.y+40,120,TV_BRANCO,a,1);
+    tvBloco((GfxRect){x+22,v.y+21,120,38},19,0xcb2444,a);
+    tvTexto(TXT_ILHA_SEG,"Ao vivo",x+22,v.y+40,120,TV_BRANCO,a,1);
   } else {
-    tvBloco(v,24,0x111e35,a);
-    gfx_luz_canto(v,24/v.h,w*.5f,80,420,.15f,.42f,.84f,.29f*a);
+    tvBloco(v,24,0x0b1222,.62f*a);
+    gfx_luz_canto(v,24/v.h,w*.5f,v.h*.32f,460,tvMov.r,tvMov.g,tvMov.b,.42f*a);
     if (c) guia_logo_desenhar(logoDe(c),c->nome,(GfxRect){x+50,v.y+64,w-100,195},310,158,1,a);
-    const char *msg=!c ? "Nenhum canal selecionado" : !exibir ? "Selecione um canal para ver a prévia" :
+    int jogos=bcCatSel==BC_CAT_JOGOS;
+    const char *msg=!c ? (jogos ? "Transmissão não encontrada nos seus canais" : "Nenhum canal selecionado") :
+       !exibir ? (jogos ? "Selecione um jogo para ver a prévia" : "Selecione um canal para ver a prévia") :
        wp_em_sala() ? "Prévia pausada durante a sessão em grupo" :
        ativo || pedPreview ? "Sintonizando…" : bcTentou ? "Prévia indisponível · OK para tentar assistir" : "Prévia ao vivo";
     tvTexto(TXT_ILHA_NOME,msg,x+24,v.y+v.h-70,w-48,TV_SUB,a,1);
@@ -149,32 +175,33 @@ static void tvPainel(GCanal *c, time_t t, float a) {
   TvGrade g;
   tvAgora(c,t,&g);
   char buf[112];
-  tvTexto(TXT_ILHA_TITULO,c->nome,x,586,w,TV_BRANCO,a,0);
-  tvTexto(TXT_ILHA_SECAO,"AGORA",x,658,138,TV_MENTA,a,0);
+  a=af*tvMov.info;                 // troca de canal: o texto entra, sem corte seco
+  tvTexto(TXT_ILHA_TITULO,c->nome,x,586+d,w,TV_BRANCO,a,0);
+  tvTexto(TXT_ILHA_SECAO,"Agora",x,658+d,138,TV_MENTA,a,0);
   if (g.horario) {
     snprintf(buf,sizeof buf,"%s  –  %s",g.inicio,g.fim);
-    tvTexto(TXT_DET_META2,buf,x+142,658,w-142,TV_SUB,a,2);
-    tvBarra(x,749,w,8,g.fracao,a);
+    tvTexto(TXT_DET_META2,buf,x+142,658+d,w-142,TV_SUB,a,2);
+    tvBarra(x,749+d,w,8,g.fracao,a);
   }
-  tvTexto(TXT_HEADLINE,g.nome?g.nome:"Programação indisponível",x,706,w,TV_BRANCO,a,0);
+  tvTexto(TXT_HEADLINE,g.nome?g.nome:"Programação indisponível",x,706+d,w,TV_BRANCO,a,0);
   EpgProg q;
   if (gProximo(c,t,0,&q) && q.titulo && *q.titulo) {
     fmtHora(q.ini,buf,sizeof buf);
-    tvTexto(TXT_ILHA_SECAO,"A SEGUIR",x,823,190,TV_SUB,a,0);
-    tvTexto(TXT_DET_META2,buf,x+200,823,w-200,TV_SUB,a,2);
-    tvTexto(TXT_CALLOUT,q.titulo,x,871,w,TV_BRANCO,a,0);
+    tvTexto(TXT_ILHA_SECAO,"A seguir",x,823+d,190,TV_SUB,a,0);
+    tvTexto(TXT_DET_META2,buf,x+200,823+d,w-200,TV_SUB,a,2);
+    tvTexto(TXT_CALLOUT,q.titulo,x,871+d,w,TV_BRANCO,a,0);
   } else if (c->desc && g.nome) {
     const char *p=strpbrk(c->desc,"\r\n");
     if (p) {
       p+=strspn(p,"\r\n");
       char linha[256];
       snprintf(linha,sizeof linha,"%.*s",(int)strcspn(p,"\r\n"),p);
-      tvTexto(TXT_DET_META,linha,x,828,w,TV_SUB,a,0);
+      tvTexto(TXT_DET_META,linha,x,828+d,w,TV_SUB,a,0);
     }
   }
 }
 static void tvAtalho(float x, float teclaW, const char *tecla, const char *acao, float w, float a) {
-  tvBloco((GfxRect){x,1009,teclaW,42},12,0x253750,a);
+  tvVidro((GfxRect){x,1009,teclaW,42},14,.6f,0x253750,a);
   tvTexto(TXT_ILHA_SECAO,tecla,x,1030,teclaW,TV_BRANCO,a,1);
   tvTexto(TXT_ILHA_CORPO,acao,x+teclaW+14,1030,w,TV_SUB,a,0);
 }
@@ -182,10 +209,11 @@ static void bcGradeDesenhar(float a, Uint32 agora) {
   time_t t=time(NULL);
   bcJogosSincronizar();
   bcAjustarFoco();
-  tvBloco((GfxRect){0,0,NV_TELA_W,NV_TELA_H},0,0x080f1d,1);
+  tvAndar(bcCanalEmFoco(),agora);
+  tvFundo();
   tvTopo(a,t);
   tvCategorias(a);
-  if (bcCatSel==BC_CAT_JOGOS) bcDesenharJogos(a);
+  if (bcCatSel==BC_CAT_JOGOS) { bcDesenharJogos(a); tvPainel(bcCanalEmFoco(),t,a); }
   else {
     int n=bcListaN();
     if (!n) {
@@ -194,7 +222,7 @@ static void bcGradeDesenhar(float a, Uint32 agora) {
         bcCatSel==BC_CAT_REC?"Os últimos canais assistidos aparecerão aqui.":"Nenhum canal nesta categoria.";
       tvTexto(TXT_DET_META,msg,BC_MAIN_X,340,780,TV_SUB,a,1);
     } else {
-      gfx_recorte(BC_MAIN_X-8,BC_GRID_TOP-7,798,BC_GRID_BOT-BC_GRID_TOP+14);
+      gfx_recorte(BC_MAIN_X-8,BC_GRID_TOP-7,798+BC_LARGO,BC_GRID_BOT-BC_GRID_TOP+14);
       float passo=BC_CARD_H+BC_GAP_Y;
       int ini=(int)fmaxf(0,floorf(bcRolGrid/passo));
       for (int i=ini*BC_COLS;i<n;i++) {
@@ -213,7 +241,6 @@ static void bcGradeDesenhar(float a, Uint32 agora) {
     }
     tvPainel(bcCanalEmFoco(),t,a);
   }
-  tvBloco((GfxRect){56,992,1808,2},1,TV_SUB,.15f*a);
   if (bcZona==0) {
     tvAtalho(388,64,"▶","Ver canais",210,a);
     tvAtalho(720,94,"▲ ▼","Mudar categoria",290,a);
@@ -229,6 +256,6 @@ static void bcGradeDesenhar(float a, Uint32 agora) {
     tvAtalho(802,64,"◀","Categorias",165,a);
     tvAtalho(1110,64,"▲","Buscar e atualizar",260,a);
   }
-  tvAtalho(1552,104,"Voltar","Sair",108,a);
+  tvAtalho(1552+BC_LARGO+BC_EXTRA,104,"Voltar","Sair",108,a);
   buscaDesenhar(agora);
 }

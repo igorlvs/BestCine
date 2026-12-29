@@ -6,10 +6,15 @@
 #define BC_CAT_ROW    61.0f
 #define BC_CAT_GAP     8.0f
 #define BC_MAIN_X    374.0f
-#define BC_MAIN_W   1490.0f
+#define BC_MAIN_W   (1490.0f+BC_LARGO+BC_EXTRA)
 #define BC_GRID_TOP  150.0f
 #define BC_GRID_BOT  970.0f
-#define BC_COLS        3
+// Tela mais larga que 16:9 (telefone, ultrawide): entra uma coluna de canais e
+// a prévia cresce com o que sobrar. Na TV tudo isto vale zero.
+#define BC_SOBRA    fmaxf(0.0f,NV_TELA_W-1920.0f)
+#define BC_COLS     (BC_SOBRA>=266.0f?4:3)
+#define BC_LARGO    ((BC_COLS-3)*266.0f)
+#define BC_EXTRA    floorf(fminf(BC_SOBRA-BC_LARGO,128.0f))
 #define BC_CARD_W    250.0f
 #define BC_CARD_H    193.0f
 #define BC_GAP_X      16.0f
@@ -21,6 +26,8 @@
 #define BC_CAT_JOGOS   3
 #define BC_CAT_BASE    4
 
+// A lista de jogos ocupa a largura da grade; a direita fica com a prévia.
+#define BC_JOGOS_W (782.0f+BC_LARGO)
 #define BC_JOGO_H_FECHADO 152.0f
 #define BC_JOGO_H_ABERTO  220.0f
 #define BC_JOGO_GAP        14.0f
@@ -523,6 +530,18 @@ static int bcAreaDireitaTemItens(void) {
   return bcCatSel == BC_CAT_JOGOS ? (bcJogosVisiveisN() > 0) : (bcListaN() > 0);
 }
 
+// O canal da prévia: o chip em foco, ou o primeiro que existe na lista.
+static GCanal *bcJogoCanal(void) {
+  const BcJogoChip *chips = NULL;
+  int absIdx = bcJogosVisivelIdx(bcJogoSel);
+  int nc = absIdx >= 0 ? bcJogoChipsObter(absIdx, &chips) : 0;
+  if (!chips) return NULL;
+  if (bcJogoAberto == bcJogoSel && bcJogoChipSel >= 0 && bcJogoChipSel < nc)
+    return chips[bcJogoChipSel].canal;
+  for (int i = 0; i < nc; i++) if (chips[i].canal) return chips[i].canal;
+  return NULL;
+}
+
 static void bcJogoAbrirChip(int visIdx, int chipIdx) {
   const BcJogoChip *chips = NULL;
   int absIdx = bcJogosVisivelIdx(visIdx);
@@ -926,6 +945,23 @@ static int bcGradeEvento(const SDL_Event *e) {
   return 1;
 }
 
+#include "guia_vidro.inc"
+
+// Quanto uma fila horizontal anda para o item que termina em `fim` caber.
+static float bcFilaDesloc(float total, float fim, float larg) {
+  float max = fmaxf(0.0f, total - larg);
+  return anim_clamp(fim - larg + 60.0f, 0.0f, max);
+}
+static void bcJogoChipTexto(const BcJogoChip *ch, char *dst, size_t n) {
+          if (ch->confirmadoEpg) {
+            snprintf(dst, n, "\xe2\x9c\x93 \xe2\x96\xb6 %s", ch->rotulo);
+          } else if (ch->conflitoEpg && ch->epgNota[0]) {
+            snprintf(dst, n, "! %s (EPG: %.22s)", ch->rotulo, ch->epgNota);
+          } else {
+            snprintf(dst, n, "%s %s", ch->canal ? "\xe2\x96\xb6" : "\xe2\x80\xa2", ch->rotulo);
+          }
+}
+
 static void bcDesenharJogos(float a) {
   int sportEsp[BC_ESPORTE_MAX + 1], sportCnt[BC_ESPORTE_MAX + 1];
   int chipsN = bcJogosSportChips(sportEsp, sportCnt);
@@ -933,7 +969,19 @@ static void bcDesenharJogos(float a) {
   int vn = bcJogosVisiveisN();
 
   if (chipsN > 0) {
-    float cx = BC_MAIN_X;
+    float cx = BC_MAIN_X, fim = 0.0f, total = 0.0f;
+    int alvo = 0;
+    for (int ci = 0; ci < chipsN; ci++) if (sportEsp[ci] == bcSportFiltro) alvo = ci;
+    if (bcZona == 3) alvo = bcSportChipFoco;
+    for (int ci = 0; ci < chipsN; ci++) {
+      char rot[64];
+      if (sportEsp[ci] < 0) snprintf(rot, sizeof rot, "Todos (%d)", sportCnt[ci]);
+      else snprintf(rot, sizeof rot, "%s (%d)", bcEsporteNome(sportEsp[ci]), sportCnt[ci]);
+      total += (float)txt_linha_corta(TXT_CAPTION, rot, 200, 211, 228, 255, 220.0f).w + 38.0f;
+      if (ci == alvo) fim = total;
+    }
+    cx -= bcFilaDesloc(total - 10.0f, fim, BC_JOGOS_W);
+    gfx_recorte(BC_MAIN_X - 6.0f, BC_GRID_TOP - 6.0f, BC_JOGOS_W + 12.0f, 52.0f);
     for (int ci = 0; ci < chipsN; ci++) {
       char rot[64];
       TxtLinha cl;
@@ -944,36 +992,33 @@ static void bcDesenharJogos(float a) {
       if (sportEsp[ci] < 0) snprintf(rot, sizeof rot, "Todos (%d)", sportCnt[ci]);
       else snprintf(rot, sizeof rot, "%s (%d)", bcEsporteNome(sportEsp[ci]), sportCnt[ci]);
       cl = txt_linha_corta(TXT_CAPTION, rot,
-                           ativo || foc ? 245 : 186, ativo || foc ? 247 : 198, ativo || foc ? 252 : 216, 255, 220.0f);
+                           foc ? 18 : ativo ? 245 : 200, foc ? 19 : ativo ? 247 : 211, foc ? 22 : ativo ? 252 : 228, 255, 220.0f);
       cw = (float)cl.w + 28.0f;
-      if (cx + cw > BC_MAIN_X + BC_MAIN_W) break;
+      if (cx + cw < BC_MAIN_X || cx > BC_MAIN_X + BC_JOGOS_W) { cx += cw + 10.0f; continue; }
       chip = (GfxRect){ cx, BC_GRID_TOP, cw, 40.0f };
       if (a > 0.99f) {
         ponteiro_alvo_faixa(chip.x, chip.y, chip.w, chip.h, BC_GRID_TOP - 4.0f, BC_GRID_TOP + 46.0f,
                             bcPonteiroSportFocar, bcPonteiroSportAtivar, ci, 0);
       }
-      gfx_cor(chip, 0.5f,
-              foc ? 0.118f : (ativo ? 0.090f : 0.063f),
-              foc ? 0.420f : (ativo ? 0.250f : 0.086f),
-              foc ? 1.0f   : (ativo ? 0.520f : 0.145f), a);
-      if (foc) gfx_anel(chip, 0.5f, 2.5f, 1.0f, 1.0f, 1.0f, 0.92f * a);
-      else if (ativo) gfx_anel(chip, 0.5f, 1.5f, 0.231f, 0.510f, 0.965f, 0.85f * a);
-      else gfx_anel(chip, 0.5f, 1.0f, 1.0f, 1.0f, 1.0f, 0.10f * a);
+      if (foc) tvBloco(chip, 20.0f, TV_GELO, a);
+      else tvVidro(chip, 20.0f, ativo ? 0.85f : 0.45f, TV_AZUL, a);
+      if (ativo && !foc) tvBloco(chip, 20.0f, TV_BRANCO, 0.12f * a);
       txt_desenhar_alpha(cl, chip.x + 14.0f, chip.y + (chip.h - (float)cl.h) * 0.5f, a);
       cx += cw + 10.0f;
     }
+    gfx_sem_recorte();
   }
 
-  gfx_recorte(BC_MAIN_X - 8.0f, listTop - 8.0f, BC_MAIN_W + 16.0f, BC_GRID_BOT - listTop + 16.0f);
+  gfx_recorte(BC_MAIN_X - 8.0f, listTop - 8.0f, BC_JOGOS_W + 16.0f, BC_GRID_BOT - listTop + 16.0f);
   if (bcJogosPubCarregando && bcJogosPubN == 0) {
-    TxtLinha l = txt_linha_corta(TXT_BODY, "Carregando jogos de hoje…", 160, 174, 192, 255, BC_MAIN_W - 80.0f);
-    txt_desenhar_alpha(l, BC_MAIN_X + (BC_MAIN_W - (float)l.w) * 0.5f, listTop + 200.0f, a);
+    TxtLinha l = txt_linha_corta(TXT_CAPTION, "Carregando jogos de hoje…", 160, 174, 192, 255, BC_JOGOS_W - 24.0f);
+    txt_desenhar_alpha(l, BC_MAIN_X + (BC_JOGOS_W - (float)l.w) * 0.5f, listTop + 200.0f, a);
     gfx_sem_recorte();
     return;
   }
   if (bcJogosPubFalhou && bcJogosPubN == 0) {
-    TxtLinha l = txt_linha_corta(TXT_BODY, "Não foi possível carregar os jogos de hoje. Pressione Atualizar.", 160, 174, 192, 255, BC_MAIN_W - 80.0f);
-    txt_desenhar_alpha(l, BC_MAIN_X + (BC_MAIN_W - (float)l.w) * 0.5f, listTop + 200.0f, a);
+    TxtLinha l = txt_linha_corta(TXT_CAPTION, "Não foi possível carregar os jogos de hoje. Pressione Atualizar.", 160, 174, 192, 255, BC_JOGOS_W - 24.0f);
+    txt_desenhar_alpha(l, BC_MAIN_X + (BC_JOGOS_W - (float)l.w) * 0.5f, listTop + 200.0f, a);
     gfx_sem_recorte();
     return;
   }
@@ -984,8 +1029,8 @@ static void bcDesenharJogos(float a) {
     } else {
       snprintf(msg, sizeof msg, "Nenhum evento de %s dispon\xc3\xadvel nos seus canais.", bcEsporteNome(bcSportFiltro));
     }
-    TxtLinha l = txt_linha_corta(TXT_BODY, msg, 160, 174, 192, 255, BC_MAIN_W - 80.0f);
-    txt_desenhar_alpha(l, BC_MAIN_X + (BC_MAIN_W - (float)l.w) * 0.5f, listTop + 200.0f, a);
+    TxtLinha l = txt_linha_corta(TXT_CAPTION, msg, 160, 174, 192, 255, BC_JOGOS_W - 24.0f);
+    txt_desenhar_alpha(l, BC_MAIN_X + (BC_JOGOS_W - (float)l.w) * 0.5f, listTop + 200.0f, a);
     gfx_sem_recorte();
     return;
   }
@@ -998,7 +1043,7 @@ static void bcDesenharJogos(float a) {
     int focCard = (bcZona == 1 && j == bcJogoSel && (!aberto || bcJogoChipSel < 0));
     float h = aberto ? BC_JOGO_H_ABERTO : BC_JOGO_H_FECHADO;
     float y = listTop + bcJogosYDe(j) - bcRolJogos;
-    GfxRect card = { BC_MAIN_X, y, BC_MAIN_W, h };
+    GfxRect card = { BC_MAIN_X, y, BC_JOGOS_W, h };
 
     if (y + h < listTop - 10.0f) continue;
     if (y > BC_GRID_BOT + 10.0f) break;
@@ -1009,17 +1054,9 @@ static void bcDesenharJogos(float a) {
                           bcPonteiroJogoFocar, bcPonteiroJogoAtivar, j, 0);
     }
 
-    gfx_cor(card, 16.0f / card.h,
-            focCard || aberto ? 0.086f : 0.063f,
-            focCard || aberto ? 0.133f : 0.086f,
-            focCard || aberto ? 0.212f : 0.145f, a);
-    if (focCard) {
-      gfx_anel(card, 16.0f / card.h, 3.0f, 0.231f, 0.510f, 0.965f, a);
-    } else if (m->estado == BC_JOGO_VIVO) {
-      gfx_anel(card, 16.0f / card.h, 1.8f, 0.176f, 0.831f, 0.749f, 0.55f * a);
-    } else {
-      gfx_anel(card, 16.0f / card.h, 1.0f, 1.0f, 1.0f, 1.0f, 0.08f * a);
-    }
+    tvVidro(card, 26.0f, focCard || aberto ? 0.62f : 0.40f, TV_AZUL, a);
+    if (m->estado == BC_JOGO_VIVO) tvBloco(card, 26.0f, TV_MENTA, 0.07f * a);
+    if (focCard) gfx_anel(card, 26.0f / card.h, 4.0f, 0.957f, 0.973f, 1.0f, a);
 
     // Cabecalho da liga + hora/status ao vivo
     {
@@ -1051,7 +1088,7 @@ static void bcDesenharJogos(float a) {
                                   vivo ? 94 : (fim ? 148 : 244),
                                   vivo ? 234 : (fim ? 163 : 246),
                                   vivo ? 212 : (fim ? 184 : 252), 255);
-          txt_desenhar_alpha(st, BC_MAIN_X + BC_MAIN_W - 24.0f - (float)st.w, y + 15.0f, a);
+          txt_desenhar_alpha(st, BC_MAIN_X + BC_JOGOS_W - 24.0f - (float)st.w, y + 15.0f, a);
         }
       }
     }
@@ -1069,12 +1106,12 @@ static void bcDesenharJogos(float a) {
         gfx_cor((GfxRect){ BC_MAIN_X + 26.0f, ty + 6.0f, 22.0f, 22.0f }, 0.5f, 1.0f, 1.0f, 1.0f, 0.14f * a);
       }
       {
-        TxtLinha nl = txt_linha_corta(TXT_BODY, tn, 244, 246, 250, 255, BC_MAIN_W - 180.0f);
+        TxtLinha nl = txt_linha_corta(TXT_BODY, tn, 244, 246, 250, 255, BC_JOGOS_W - 180.0f);
         txt_desenhar_alpha(nl, BC_MAIN_X + 64.0f, ty + 2.0f, a);
       }
       if (tp[0]) {
         TxtLinha pl = txt_linha(TXT_HEADLINE, tp, 255, 255, 255, 255);
-        txt_desenhar_alpha(pl, BC_MAIN_X + BC_MAIN_W - 28.0f - (float)pl.w, ty, a);
+        txt_desenhar_alpha(pl, BC_MAIN_X + BC_JOGOS_W - 28.0f - (float)pl.w, ty, a);
       }
     }
 
@@ -1086,7 +1123,7 @@ static void bcDesenharJogos(float a) {
       float divY = y + 146.0f;
       float chipY = y + 162.0f;
       float cx = BC_MAIN_X + 22.0f;
-      gfx_cor((GfxRect){ BC_MAIN_X + 22.0f, divY, BC_MAIN_W - 44.0f, 1.0f }, 0.0f, 1.0f, 1.0f, 1.0f, 0.10f * a);
+      gfx_cor((GfxRect){ BC_MAIN_X + 22.0f, divY, BC_JOGOS_W - 44.0f, 1.0f }, 0.0f, 1.0f, 1.0f, 1.0f, 0.10f * a);
       {
         TxtLinha lb = txt_linha(TXT_MINI,
                                 temConfirmado ? "\xe2\x9c\x93 CONFIRMADO NO EPG:" : "PASSA NA TV EM:",
@@ -1100,7 +1137,18 @@ static void bcDesenharJogos(float a) {
         TxtLinha vazio = txt_linha(TXT_MINI, "Transmiss\xc3\xa3o no Brasil n\xc3\xa3o confirmada na grade dos canais.", 148, 163, 184, 255);
         txt_desenhar_alpha(vazio, cx, chipY + 10.0f, a);
       } else {
+        float cx0 = cx, larg = BC_MAIN_X + BC_JOGOS_W - 20.0f - cx, soma = 0.0f, ate = 0.0f;
+        float topoFila = fmaxf(chipY - 5.0f, listTop - 8.0f);
+        float baseFila = fminf(chipY + 45.0f, BC_GRID_BOT + 8.0f);
         for (int c = 0; c < nChips; c++) {
+          char rot[112];
+          bcJogoChipTexto(&chips[c], rot, sizeof rot);
+          soma += (float)txt_linha_corta(TXT_CAPTION, rot, 226, 232, 240, 255, 320.0f).w + 38.0f;
+          if (c == bcJogoChipSel) ate = soma;
+        }
+        cx -= bcFilaDesloc(soma - 10.0f, ate, larg);
+        if (baseFila > topoFila) gfx_recorte(cx0 - 5.0f, topoFila, larg + 10.0f, baseFila - topoFila);
+        for (int c = 0; c < nChips && baseFila > topoFila; c++) {
           const BcJogoChip *ch = &chips[c];
           GCanal *hit = ch->canal;
           int focChip = (bcZona == 1 && j == bcJogoSel && bcJogoChipSel == c);
@@ -1108,32 +1156,24 @@ static void bcDesenharJogos(float a) {
           TxtLinha cl;
           float cw;
           GfxRect chip;
-          if (ch->confirmadoEpg) {
-            snprintf(rot, sizeof rot, "\xe2\x9c\x93 \xe2\x96\xb6 %s", ch->rotulo);
-          } else if (ch->conflitoEpg && ch->epgNota[0]) {
-            snprintf(rot, sizeof rot, "! %s (EPG: %.22s)", ch->rotulo, ch->epgNota);
-          } else {
-            snprintf(rot, sizeof rot, "%s %s", hit ? "\xe2\x96\xb6" : "\xe2\x80\xa2", ch->rotulo);
-          }
+          bcJogoChipTexto(ch, rot, sizeof rot);
           cl = txt_linha_corta(TXT_CAPTION, rot,
                                ch->conflitoEpg ? 253 : (hit ? 153 : 226),
                                ch->conflitoEpg ? 230 : (hit ? 246 : 232),
                                ch->conflitoEpg ? 138 : (hit ? 228 : 240),
                                255, 320.0f);
           cw = (float)cl.w + 28.0f;
-          if (cx + cw > BC_MAIN_X + BC_MAIN_W - 20.0f) break;
+          if (cx + cw < cx0 || cx > cx0 + larg) { cx += cw + 10.0f; continue; }
           chip = (GfxRect){ cx, chipY, cw, 40.0f };
           if (a > 0.99f) {
             ponteiro_alvo_faixa(chip.x, chip.y, chip.w, chip.h, BC_GRID_TOP, BC_GRID_BOT,
                                 bcPonteiroJogoChipFocar, bcPonteiroJogoChipAtivar, j * 32 + c, 0);
           }
-          gfx_cor(chip, 0.5f,
-                  focChip ? 0.118f : (ch->conflitoEpg ? 0.227f : (hit ? 0.059f : 1.0f)),
-                  focChip ? 0.420f : (ch->conflitoEpg ? 0.165f : (hit ? 0.208f : 1.0f)),
-                  focChip ? 1.0f   : (ch->conflitoEpg ? 0.078f : (hit ? 0.251f : 1.0f)),
-                  (focChip || hit || ch->conflitoEpg) ? a : (0.08f * a));
+          tvVidro(chip, 20.0f, 0.70f, TV_AZUL, a);
+          if (ch->conflitoEpg) tvBloco(chip, 20.0f, 0xf59e0b, 0.16f * a);
+          else if (hit) tvBloco(chip, 20.0f, TV_MENTA, 0.16f * a);
           if (focChip) {
-            gfx_anel(chip, 0.5f, 2.5f, 1.0f, 1.0f, 1.0f, 0.95f * a);
+            gfx_anel(chip, 0.5f, 4.0f, 0.957f, 0.973f, 1.0f, a);
           } else if (ch->conflitoEpg) {
             gfx_anel(chip, 0.5f, 1.2f, 0.961f, 0.620f, 0.043f, 0.65f * a);
           } else if (ch->confirmadoEpg) {
@@ -1146,6 +1186,7 @@ static void bcDesenharJogos(float a) {
           txt_desenhar_alpha(cl, chip.x + 14.0f, chip.y + (chip.h - (float)cl.h) * 0.5f, a);
           cx += cw + 10.0f;
         }
+        gfx_recorte(BC_MAIN_X - 8.0f, listTop - 8.0f, BC_JOGOS_W + 16.0f, BC_GRID_BOT - listTop + 16.0f);
       }
     }
   }

@@ -1,4 +1,5 @@
 """Monta a edição Vidro a partir do APK Lite universal e do código GPL 1.1.38."""
+from concurrent.futures import ThreadPoolExecutor
 import copy, os, sys, tempfile, subprocess, hashlib, zipfile, shutil
 from pathlib import Path
 from elftools.elf.elffile import ELFFile
@@ -6,6 +7,8 @@ from datetime import datetime, timedelta, timezone
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization as ser
 from cryptography.hazmat.primitives.asymmetric import rsa
+
+FONTES=('guia.c','home.c','menu.c','perfil.c','perfilsel.c','botoes.c','gfx.c','ajustes.c','agendaui.c','detail.c','reacao.c')
 
 def run(*args):
     subprocess.run(list(map(str,args)),check=True)
@@ -56,10 +59,15 @@ with tempfile.TemporaryDirectory() as temp, zipfile.ZipFile(apk) as z:
         assert data[offset:offset+11]==b'libmain.so\0'
         data[offset:offset+10]=b'libcore.so'
         core.write_bytes(data)
-        run('clang','--target='+target+'-linux-android24','-shared','-O2','-fPIC','-fstack-protector-strong',
-            '-DNV_ANDROID','-DNV_TOUCH_UI','-DNV_APK_LITE','-DNDEBUG','-D_FORTIFY_SOURCE=2',
-            '-Wno-unused-result','-I',includes,'-I',includes/'SDL2','-I',src,
-             '-DNV_VERSAO="1.1.38"', *[here/f for f in ('guia.c','home.c','menu.c','perfil.c','perfilsel.c','botoes.c','gfx.c','ajustes.c')],core,sdl,'-lm','-ldl','-llog','-landroid','-lz','-lGLESv2','-lEGL',
+        # Cada arquivo compila à parte, alguns por vez; a ligação junta tudo.
+        clang=['clang','--target='+target+'-linux-android24']
+        objs=[tmp/f'{abi}-{f}.o' for f in FONTES]
+        with ThreadPoolExecutor(max(2,(os.cpu_count() or 4)//2)) as fila:
+            list(fila.map(lambda fo: run(*clang,'-c','-O2','-fPIC','-fvisibility=default','-fstack-protector-strong',
+                '-DNV_ANDROID','-DNV_TOUCH_UI','-DNV_APK_LITE','-DNDEBUG','-D_FORTIFY_SOURCE=2',
+                '-Wno-unused-result','-I',includes,'-I',includes/'SDL2','-I',src,
+                '-DNV_VERSAO="1.1.38"',here/fo[0],'-o',fo[1]),zip(FONTES,objs)))
+        run(*clang,'-shared',*objs,core,sdl,'-lm','-ldl','-llog','-landroid','-lz','-lGLESv2','-lEGL',
             '-Wl,-soname,libmain.so,--no-undefined,--wrap=pthread_create,--wrap=fclose,--wrap=rename',
             '-Wl,-z,max-page-size=16384,-z,common-page-size=16384,-z,now,-z,relro','-s','-o',orig)
         with orig.open('rb') as f:
@@ -67,7 +75,7 @@ with tempfile.TemporaryDirectory() as temp, zipfile.ZipFile(apk) as z:
             new={s.name for s in elf.get_section_by_name('.dynsym').iter_symbols() if s.name.startswith('guia_') and s['st_shndx']!='SHN_UNDEF'}
             assert exports==new, exports^new
             ui={s.name for s in elf.get_section_by_name('.dynsym').iter_symbols() if s['st_shndx']!='SHN_UNDEF'}
-            needed={'home_evento','home_desenhar','menu_evento','perfilsel_desenhar','perfil_desenhar','botao_superficie','gfx_chrome','ajustes_menu_topo'}
+            needed={'home_evento','home_desenhar','menu_evento','perfilsel_desenhar','perfil_desenhar','botao_superficie','gfx_chrome','ajustes_menu_topo','agendaui_desenhar','agendaui_evento','detail_desenhar','detail_evento','reacao_evento','reacao_detalhe_dica'}
             assert needed<=ui, needed-ui
             assert needed<=imports, needed-imports
             print(abi,'UI',len(ui),'símbolos,',len(ui & imports),'referenciados pelo núcleo')

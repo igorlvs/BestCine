@@ -16,6 +16,7 @@ static const char *app_tela_nome(void){return tela;}
 static int bcListaN(void){return bcCatSel==BC_CAT_TODOS?nCanais:0;}
 static GCanal *bcListaCanal(int k){return k>=0 && k<bcListaN()?lista+k:NULL;}
 static GCanal *canalPorId(const char *s){for(int i=0;i<nCanais;i++)if(!strcmp(lista[i].id,s))return lista+i;return NULL;}
+static GCanal *canalJogo;
 static void bcSelecionarCat(int k){bcCatSel=k;}
 static int bcGradeAtiva(void){return 1;}
 static int player_aberto(void){return cheio;}
@@ -27,6 +28,7 @@ static int previewFocoEh(const char *s){return !strcmp(s,previewId);}
 static void previewParar(void){pedPreview=0;pedPararPreview=1;previewId[0]=0;}
 static void previewPedir(GCanal *c){assert(!mini);pedidos++;pedPreview=1;strcpy(previewId,c->id);}
 #include "guia_tv_foco.inc"
+static GCanal *bcJogoCanal(void){return canalJogo;}
 int main(void){
   bcAguardarLista=1; bcSeguirFoco(20); assert(!pedidos && !bcZona);
   nCanais=4; bcSeguirFoco(40); assert(bcZona==1);
@@ -42,9 +44,15 @@ int main(void){
   bcSeguirFoco(4050); assert(pedidos==2);
   bcOkDesde=0; pediuCanal=1; bcSeguirFoco(4100); assert(pedidos==2);
   pediuCanal=0; cheio=1; bcSeguirFoco(5500); assert(pedidos==2);
-  cheio=0; bcCatSel=BC_CAT_JOGOS; bcSeguirFoco(6500); assert(pedidos==2);
+  cheio=0; bcCatSel=BC_CAT_JOGOS; bcSeguirFoco(6500); assert(pedidos==2 && bcZona==1);
+  // Jogos de hoje: a prévia segue o canal do jogo, e voltar do jogo não troca de lista.
+  canalJogo=&lista[1]; bcSeguirFoco(6510); bcSeguirFoco(7109); assert(pedidos==2);
+  bcSeguirFoco(7110); assert(pedidos==3 && !strcmp(previewId,"Canal B"));
+  bcFocarId("Canal B",1); assert(bcCatSel==BC_CAT_JOGOS && bcZona==1);
+  canalJogo=NULL; pedPreview=0; pedPararPreview=0; mini=1; bcSeguirFoco(7120); assert(pedPararPreview);
+  mini=pedPararPreview=0; pedidos=2;
   bcFocarId("Canal D",1); assert(!bcCatSel && bcGridFoco==3);
-  bcSeguirFoco(7000); bcSeguirFoco(7600); assert(pedidos==3 && !strcmp(previewId,"Canal D"));
+  bcSeguirFoco(8000); bcSeguirFoco(8600); assert(pedidos==3 && !strcmp(previewId,"Canal D"));
   pedPreview=0; bcSeguirFoco(16000); assert(pedidos==3);
   bcZona=0; bcSeguirFoco(17000); bcZona=1;
   sala=1; bcSeguirFoco(18000); bcSeguirFoco(19000); assert(pedidos==3);

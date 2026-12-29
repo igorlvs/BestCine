@@ -8995,7 +8995,8 @@ void home_evento(const SDL_Event *e) { TXT_INI(); if(bc.ativo) bcEvento(e); else
 void home_atualizar(float dt, Uint32 agora) { TXT_INI(); home_atualizar_(dt, agora); if(bc.ativo) bcAtualizar(dt); TXT_FIM(); }
 // heroArteRect is layer px: the trailer step runs in the same layer (#205).
 void home_trailer_passo(int topo, float dt, Uint32 agora) { TXT_INI(); home_trailer_passo_(topo && !bc.ativo, dt, agora); TXT_FIM(); }
-void home_desenhar(Uint32 agora) { TXT_INI(); if(bc.ativo) bcDesenhar(); else home_desenhar_(agora); TXT_FIM(); }
+void bc_perfil_passagem(Uint32 agora);
+void home_desenhar(Uint32 agora) { TXT_INI(); if(bc.ativo) bcDesenhar(); else home_desenhar_(agora); TXT_FIM(); bc_perfil_passagem(agora); }
 int home_cartao_foco_por_cima(int indice) {
   int r;
   TXT_INI(); r = home_cartao_foco_por_cima_(indice); TXT_FIM();
@@ -9017,8 +9018,8 @@ int home_item_focado(HomeItem *out) {
 void home_a11y(char *dst, size_t n) {
   if (bc.ativo && n) {
     bcSincronizar();
-    const CatItem *ci=bcItem(bc.pos);
-    snprintf(dst,n,"Mosaico, %s",ci?ci->titulo:"Nenhum filme disponível");
+    const BcFilme *f=bcAtual();
+    snprintf(dst,n,"Mosaico, %s",f?f->titulo:"Nenhum filme disponível");
     return;
   }
   static unsigned ultGer;

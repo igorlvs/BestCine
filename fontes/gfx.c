@@ -991,16 +991,32 @@ static const char *FS_CORPO[GFX_NMODOS] = {
   // GFX_AVATAR: mascara radial exata. O GFX_CARD usa o SDF de retangulo
   // arredondado e over-scan de parallax; num circulo pequeno isso deixava a
   // aresta irregular e deslocava a fotografia dentro do disco.
+  // Vidro: uPar.x > 0 troca o disco por um quadrado de cantos com esse raio
+  // (fracao da altura). uFoco e a forca do desfoque: no quadrado ele so entra
+  // na base, onde o nome pousa, e escurece junto (refracao progressiva); no
+  // disco vale para a peca inteira, com a borda amolecendo na mesma medida.
+  "float nvq(vec2 p,float r){vec2 q=abs(p)-vec2(uAspect*0.5,0.5)+r;\n"
+  "  return length(max(q,0.0))+min(max(q.x,q.y),0.0)-r;}\n"
+  "vec2 nvuv(vec2 v){vec2 u=cover(v);u.y-=uPar.y;return clamp(u,0.0,1.0);}\n"
   "void main(){\n"
   "  vec2 p=(vUv-0.5)*vec2(uAspect,1.0);\n"
-  "  float d=length(p);\n"
+  "  float s=step(0.0001,uPar.x),b=uFoco;\n"
+  "  float d=s>0.5?nvq(p,uPar.x):length(p)-0.5;\n"
   // Rampa de 1 px POR DENTRO do disco (o quad deste modo nao tem margem).
-  // Era smoothstep(0.500,0.486): 1,4% da altura, 0,4 px num disco de 27.
-  "  float m=clamp((0.5-d)*uAlt,0.0,1.0);\n"
+  "  float mole=(1.0-s)*b*0.20;\n"
+  "  float m=mole>0.002?1.0-smoothstep(-mole,0.0,d):clamp(-d*uAlt,0.0,1.0);\n"
   "  if(m<=0.001) discard;\n"
-  // uPar.y sobe a janela do cover (fracao da textura): rosto no alto do retrato.
-  "  vec2 uvc=cover(vUv); uvc.y-=uPar.y;\n"
-  "  vec3 c=texture2D(uTex,clamp(uvc,0.0,1.0)).rgb;\n"
+  "  vec2 v=vUv;\n"
+  "  float base=smoothstep(0.48,0.98,vUv.y);\n"
+  "  if(s>0.5){float e=smoothstep(-0.075,0.0,d);v-=(vUv-0.5)*e*e*0.17;b*=base;}\n"
+  "  vec3 c;\n"
+  "  if(b>0.012){\n"
+  "    c=vec3(0.0);\n"
+  "    for(int i=0;i<16;i++){float f=float(i)+0.5;float a=f*2.39996;\n"
+  "      c+=texture2D(uTex,nvuv(v+vec2(cos(a),sin(a))*sqrt(f*0.0625)*b*0.095),b*2.4).rgb;}\n"
+  "    c*=0.0625;\n"
+  "  } else c=texture2D(uTex,nvuv(v)).rgb;\n"
+  "  c*=1.0-s*min(uFoco,1.0)*0.60*base;\n"
   "  gl_FragColor=vec4(c,m*uCor.a);\n"
   "}\n",
 
