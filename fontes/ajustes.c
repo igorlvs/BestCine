@@ -764,7 +764,7 @@ typedef enum {
   AJ_N
 } OpcaoId;
 static const char *V_BC_DNS[] = { "Cloudflare (1.1.1.1)", "Google (8.8.8.8)", "DNS do sistema" };
-static const char *V_INICIO_CONTEUDO[] = { "Filmes e séries", "Guia TV", "Explorar", "Biblioteca", "Agenda" };
+static const char *V_INICIO_CONTEUDO[] = { "Filmes e séries", "Guia TV", "Mosaico", "Biblioteca", "Agenda" };
 static const char *V_BC_STR_TIPO[] = { "Filmes e Séries", "Só Filmes", "Só Séries" };
 static const char *V_PERFIL_IDADE[] = { "Desligado (18+)", "Livre (L)", "Até 10 anos", "Até 12 anos", "Até 14 anos", "Até 16 anos" };
 _Static_assert(DEBRID_RD == 0 && DEBRID_TB == 1 && DEBRID_PM == 2 && DEBRID_AD == 3,
@@ -1590,7 +1590,7 @@ static const Opcao OPCOES[AJ_N] = {
   ACAO("Chave do fanart.tv"),
   ACAO("Diagnóstico e otimização"),
   ACAO("Teste de velocidade"),
-  ESC("Explorar na barra lateral",       V_LIGA, 2),   // local: menuExplorarLocal
+  ESC("Desfoque nas bordas do Mosaico",  V_LIGA, 2),   // local: mosaicoDesfoqueLocal (era a aba Explorar)
   ESC("Guia TV na barra lateral",        V_LIGA, 2),   // local: menuGuiaLocal
   ESC("Agenda na barra lateral",         V_LIGA, 2),   // local: menuAgendaLocal
   ESC("Perfil e Stats na barra lateral", V_LIGA, 2),   // local: menuPerfilLocal
@@ -2036,7 +2036,7 @@ static const char *CHAVE[] = {
   "-diagnostico",
   "-velocidade",
   // Locais e SEM o "-": sobrevivem ao fechamento, e o web nao tem a escolha.
-  "menuExplorarLocal", "menuGuiaLocal", "menuAgendaLocal", "menuPerfilLocal",
+  "mosaicoDesfoqueLocal", "menuGuiaLocal", "menuAgendaLocal", "menuPerfilLocal",
   // Tres modos (V_FOCO_TRAILER). Na CONTA continua o booleano do web
   // (layoutPreferences), focusedPosterBackdropTrailerEnabled: ver chaveConta.
   // O nome no arquivo mudou porque o indice mudou de sentido (V_LIGA: 0 =
@@ -4087,7 +4087,10 @@ const char *ajustes_trailer_audio(void) {
 }
 int   ajustes_trailer_fonte(void)     { int v = valor[AJ_TRAILER_FONTE]; return (v >= 0 && v < nValores(AJ_TRAILER_FONTE)) ? v : 0; }
 int  ajustes_envio_auto(void)         { return lig(AJ_ENVIO_AUTO); }
-int  ajustes_menu_explorar(void)      { return lig(AJ_MENU_EXPLORAR); }
+int  ajustes_menu_explorar(void)      { return 0; }   // a aba saiu: o Mosaico ficou com o lugar e as categorias
+int  ajustes_inicio_mosaico(void)     { return valor[AJ_INICIO_CONTEUDO] == 2; }
+int  ajustes_mosaico_desfoque(void)   { return lig(AJ_MENU_EXPLORAR); }   // a opcao ocupa o lugar da antiga aba
+void ajustes_definir_mosaico_desfoque(int ligado) { valor[AJ_MENU_EXPLORAR] = ligado ? 0 : 1; AJ_COM_ORIGEM(AJLOG_CENTRAL, gravar()); }
 int  ajustes_menu_guia(void)          { return lig(AJ_MENU_GUIA); }
 int  ajustes_menu_agenda(void)        { return lig(AJ_MENU_AGENDA); }
 int  ajustes_menu_perfil(void)        { return lig(AJ_MENU_PERFIL); }
@@ -4111,7 +4114,7 @@ int ajustes_menu_ordem(int *ordem, int n) {
 }
 // "Conteudo do Inicio": o destino que o item Inicio abre. MENU_INICIO = a Home
 // de filmes e series (fabrica); os outros sao destinos do proprio menu.
-static const int INICIO_DESTINO[] = { MENU_INICIO, MENU_GUIA, MENU_EXPLORAR, MENU_BIBLIOTECA, MENU_AGENDA };
+static const int INICIO_DESTINO[] = { MENU_INICIO, MENU_GUIA, MENU_INICIO /* Mosaico: home_abrir_sessao liga */, MENU_BIBLIOTECA, MENU_AGENDA };
 // O codigo de uma ordem dada em ids do enum (-1 se nao for uma permutacao).
 int ajustes_menu_codificar(const int *ordem) {
   int p[MENU_N], i, j;
@@ -8679,7 +8682,9 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_ENVIAR_LOG: return "Manda os últimos 200 KB do registro desta sessão (sem senhas nem chaves) para quem faz o app. Use quando algo estiver errado agora.";
     case AJ_ENVIO_AUTO: return "Ligado, o app manda o registro sozinho: o da sessão anterior ao abrir e o desta a cada minuto. Sem senhas nem chaves; serve para achar o que trava a Samsung. Desligue quando quiser.";
     case AJ_DIAGNOSTICO: return "Testa manifestos, fontes e artes dos addons, mede os tempos e aplica um perfil seguro de Qualidade ou Desempenho. O teste não marca títulos como assistidos.";
-    case AJ_MENU_EXPLORAR: case AJ_MENU_GUIA: case AJ_MENU_AGENDA: case AJ_MENU_PERFIL:
+    case AJ_MENU_EXPLORAR:
+      return "Ligado, os títulos das laterais do Mosaico perdem o foco aos poucos. Desligado, tudo fica nítido e o mural pesa menos.";
+    case AJ_MENU_GUIA: case AJ_MENU_AGENDA: case AJ_MENU_PERFIL:
       return "Desligado, o item some da barra lateral. Nada é apagado: ligue de novo para ele voltar.";
     case AJ_MENU_ORDEM: case AJ_MENU_ORDEM_EDITAR:
       return "Escolhe a ordem dos itens do menu neste perfil, na barra lateral e no menu do topo (a Busca inclusive). Padrão volta à ordem de cada estilo.";
@@ -9859,7 +9864,7 @@ static void frMontarOrdem(void) {
 // vivo): a mesma folha da "Ordem das notas", com a ordem guardada num int por
 // perfil (codigo de Lehmer, ordemlista.h) e "Padrao" no topo zerando o codigo.
 static const char *const FR_MENU_ROT[MENU_N] = {
-  "Início", "Explorar", "Guia TV", "Party", "Busca", "Biblioteca", "Agenda", "Perfil e Stats", "Ajustes",
+  "Início", "Mosaico", "Guia TV", "Party", "Busca", "Biblioteca", "Agenda", "Perfil e Stats", "Ajustes",
   "Filmes e séries" };
 static const char *const FR_LTV_ROT[AJUSTES_LTV_FIXAS] = {
   "Todos", "\xe2\x98\x85 Favoritos", "Recém assistidos", "Jogos de hoje" };
@@ -9876,7 +9881,7 @@ static void frMontarLista(void) {
     const char *ap = "";
     if (frAberta == 9) {
       snprintf(frNome[i], FR_NOME_MAX, "%s", i18n(FR_MENU_ROT[it]));
-      if ((it == MENU_EXPLORAR && !ajustes_menu_explorar()) || (it == MENU_GUIA && !ajustes_menu_guia()) ||
+      if ((it == MENU_GUIA && !ajustes_menu_guia()) ||
           (it == MENU_AGENDA && !ajustes_menu_agenda()) || (it == MENU_PERFIL && !ajustes_menu_perfil()))
         ap = "Desligado na barra";
       else if (it == MENU_FILMES && ajustes_inicio_destino() == MENU_INICIO) ap = "Aparece quando o Início mostra outra tela";

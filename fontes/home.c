@@ -8927,7 +8927,9 @@ void home_focar_titulo(int indice) {
 }
 
 void home_abrir_sessao(void) {
+  int ajustes_inicio_mosaico(void);
   bc_mosaico(0);
+  if (ajustes_inicio_mosaico()) bc_mosaico(1);
   Uint32 agora = SDL_GetTicks();
   home_ir_topo();
   // So estado derivado/transitorio. A arte cacheada pode ser reutilizada;

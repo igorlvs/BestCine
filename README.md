@@ -13,14 +13,16 @@ Edição do BestCine TV Lite 1.1.38 com acabamento de vidro, para Android TV ARM
 - **Ficha de filmes e séries**: sinopse e dados em um painel de vidro, botões com resposta de mola e o nome da ação ao lado do botão em foco. Frases, ficha de produção e detalhes também ganharam painéis.
 - **Dar nota**: a estrela fica ao lado de Reproduzir. OK abre uma folha com cinco estrelas já em foco.
 - **Perfis**: cartões quadrados de vidro, com transição entre eles.
-- **Mosaico**: busca mais filmes no catálogo conforme você avança e não repete títulos. O desfoque cresce do centro para as bordas.
+- **Mosaico**: filmes e séries do catálogo do TMDB, sem repetir títulos. Uma barra no alto escolhe entre 24 categorias, como Terror, Dorama, Anime e Infantil, e entre filmes, séries ou os dois.
+- **Mosaico mais leve**: cada título é desenhado de uma vez só, o fundo fica pronto numa imagem pequena e as capas chegam do centro para fora. Se a TV não acompanhar, os painéis perdem o vidro sozinhos.
+- **Explorar saiu**: a aba deu lugar às categorias do Mosaico. O atalho "Explorar parecidos" da ficha saiu junto.
 - **Agenda**: o mês divide a tela entre o calendário e os episódios do dia. A lista da semana continua como era.
 - **Guia de TV**: canais em vidro. Jogos de hoje usa o mesmo player de prévia do guia.
 
 ## Controle remoto
 
 - **Nota**: ← e → mudam meia estrela, 1 a 5 escolhem direto e OK salva. ↓ leva a Gostei, Mais ou menos, Não gostei e Remover nota. Depois de salvar, ← e OK desfazem. ↑ na ficha também abre a folha.
-- **Mosaico**: na primeira área do Início, ↑ abre a barra superior. As setas percorrem os filmes, OK abre a ficha e Voltar retorna.
+- **Mosaico**: ele abre com o foco nas categorias. ← e → escolhem, OK aplica e ↓ desce para os títulos. ↑ leva ao tipo e ao desfoque das bordas, que vem desligado e também está em Ajustes, Tela inicial. Nos títulos, OK abre a ficha e Voltar retorna às categorias.
 - **Guia**: pare em um canal por 600 ms para ver a prévia. OK abre em tela cheia e OK longo alterna favorito. O provedor pode contar a prévia como reprodução.
 - **Agenda**: no mês, as setas mudam o dia. Em um dia vazio, OK vai ao episódio mais próximo.
 
@@ -32,7 +34,7 @@ O pacote `br.bestcine.tvx` é separado do BestCine oficial, com login e dados pr
 
 ## O que foi testado
 
-Em um celular Android, por adb: ficha de filme e de série, folha de nota, perfis, Mosaico, Agenda, guia e prévia dos jogos. O salvamento da nota foi testado sem gravar na conta. Ainda falta testar em uma TV real.
+Em um celular Android, por adb: ficha de filme e de série, folha de nota, perfis, Mosaico com categorias e tipos, Agenda, guia, prévia dos jogos e Ajustes. O salvamento da nota foi testado sem gravar na conta. No celular, o desenho do Mosaico em movimento caiu de cerca de 3,6 para 2,1 ms por quadro. Esta versão ainda não foi medida em um Fire TV Stick.
 
 ## Reconstruir
 
@@ -45,4 +47,4 @@ python montar.py "C:\caminho\BestCineTV-android-lite-universal.apk" "C:\caminho\
 python testar.py zig cc -O1 -w
 ~~~
 
-SHA-256 do APK: `dcff9d0bec6b357066d8b444325f5d945cd620bec778f6e4f8ee11a4bc354994`
+SHA-256 do APK: `f69a3d07f491ffd4c101bee3b4a8ab86811035721722c06462a8f61cc546c6ca`

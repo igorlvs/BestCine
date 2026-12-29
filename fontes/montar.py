@@ -39,6 +39,22 @@ with tempfile.TemporaryDirectory() as temp, zipfile.ZipFile(apk) as z:
     tmp=Path(temp)
     raw=tmp/'raw.apk'
     aligned=tmp/'aligned.apk'
+    # A tela de Ajustes vem do código original; aqui só saem as menções à aba
+    # Explorar, que virou o Mosaico.
+    ajuda=tmp/'ajuda'; ajuda.mkdir()
+    trocas={
+        'ajustes_ux_guia_dados.inc':[('{ 6, "Explorar", "aj_telescope", 0, "s-explorar"','{ 6, "Mosaico", "aj_telescope", 0, "s-explorar"'),
+            ('"Um céu com as suas histórias: o que você viu ligado ao que vem a seguir. Setas navegam, OK abre."','"Um mural sem fim de filmes e séries. No alto, escolha a categoria e o tipo; setas navegam, OK abre."'),
+            ('"Menu › Explorar", -1, GT_EXPLORAR','"Menu › Mosaico", -1, GT_NADA'),
+            ('Explorar, Guia TV, Agenda e Perfil','Guia TV, Agenda e Perfil'),('Trailer, Explorar e Trocar arte','Trailer e Trocar arte')],
+        'ajustes_ux_guia.inc':[('a agenda das séries e o Explorar.','a agenda das séries e o Mosaico.')],
+        'ajustes_ux_previa.inc':[('"Início", "Explorar", "Ajustes"','"Início", "Mosaico", "Ajustes"')],
+        'ajustes_ux_secoes.inc':[('"Explorar", AJ_MENU_EXPLORAR','"Mosaico", -1'),('"Buscar", "Explorar"','"Buscar", "Mosaico"')]}
+    for f in src.glob('ajustes_ux*.inc'):
+        t=f.read_text('utf8')
+        for velho,novo in trocas.get(f.name,[]):
+            assert velho in t,(f.name,velho); t=t.replace(velho,novo)
+        (ajuda/f.name).write_text(t,'utf8',newline='\n')
     mods={}
     for abi,target in [('arm64-v8a','aarch64'),('armeabi-v7a','armv7a')]:
         prefix=f'lib/{abi}/'
@@ -65,7 +81,7 @@ with tempfile.TemporaryDirectory() as temp, zipfile.ZipFile(apk) as z:
         with ThreadPoolExecutor(max(2,(os.cpu_count() or 4)//2)) as fila:
             list(fila.map(lambda fo: run(*clang,'-c','-O2','-fPIC','-fvisibility=default','-fstack-protector-strong',
                 '-DNV_ANDROID','-DNV_TOUCH_UI','-DNV_APK_LITE','-DNDEBUG','-D_FORTIFY_SOURCE=2',
-                '-Wno-unused-result','-I',includes,'-I',includes/'SDL2','-I',src,
+                '-Wno-unused-result','-I',ajuda,'-I',includes,'-I',includes/'SDL2','-I',src,
                 '-DNV_VERSAO="1.1.38"',here/fo[0],'-o',fo[1]),zip(FONTES,objs)))
         run(*clang,'-shared',*objs,core,sdl,'-lm','-ldl','-llog','-landroid','-lz','-lGLESv2','-lEGL',
             '-Wl,-soname,libmain.so,--no-undefined,--wrap=pthread_create,--wrap=fclose,--wrap=rename',

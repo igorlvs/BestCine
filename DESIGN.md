@@ -91,7 +91,7 @@ Use círculos para os filmes do Mosaico, quadrados de cantos arredondados para p
 ## Components
 - **Menu horizontal** — Mosaico vem logo após Início. A aba atual recebe azul a 24% de opacidade. A cápsula opaca acompanha o controle.
 - **Perfis** — Centralize avatar, nome e indicação de PIN. Mostre a placa de vidro quando o avatar tiver pelo menos 120 px e o intervalo for de 22 px ou mais. Em falha de carga, ofereça nova tentativa com OK.
-- **Mosaico** — Sem arte, mostre o título no círculo. Sem filmes, indique como voltar. OK abre a ficha, Cima na primeira linha abre o menu e Voltar retorna ao Início.
+- **Mosaico** — Sem arte, mostre o título no círculo. Uma barra de vidro abaixo do menu traz o tipo em cima e as categorias embaixo; com o foco nos títulos, ela se recolhe numa cápsula com o filtro atual. OK abre a ficha, Cima na primeira linha volta à barra e Voltar vai dos títulos à barra e dela ao Início. O desfoque das bordas é opcional e vem desligado.
 - **Ficha do título** — Sinopse e dados em um painel de vidro. O botão em foco usa a cor de realce do usuário, e o nome da ação aparece ao lado.
 - **Nota** — Estrela ao lado de Reproduzir. A folha abre no centro com as cinco estrelas em foco. Depois de salvar, o foco vai para Fechar.
 - **Agenda do mês** — Calendário à esquerda e episódios do dia à direita.

@@ -2615,9 +2615,7 @@ static int temTrailer(void) {
 // do coelho neste titulo (explorar.h); so filme e serie, que sao o que a
 // vizinhanca sabe cruzar.
 static int temExplorar(void) {
-  const CatItem *ci = cat_item(idx);
-  if (!ci || !ci->titulo[0]) return 0;
-  return !strcmp(ci->tipo, "movie") || !strcmp(ci->tipo, "series");
+  return 0;   // abria a aba Explorar, que saiu do app
 }
 // "MAIS OPCOES" (dono, 06/10/2026: "muitos botoes na pagina de titulos"): o
 // trailer, o Explorar, o Trocar arte e o Recomendar sairam da linha e moram

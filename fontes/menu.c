@@ -147,7 +147,7 @@ static int mostra(int i) {
   if (i == MENU_FILMES) return ini != MENU_INICIO;
   if (i != MENU_INICIO && i == ini) return 0;
   switch (i) {
-    case MENU_EXPLORAR:   return ajustes_menu_explorar();
+    case MENU_EXPLORAR:   return 0;   // virou o Mosaico, que ocupa o lugar dela na ordem
     case MENU_GUIA:       return ajustes_menu_guia();
     case MENU_WATCHPARTY: return sessao_bc_ativa();
     case MENU_AGENDA:     return ajustes_menu_agenda();
@@ -170,7 +170,7 @@ static void ordemVidro(int *ord) {
   ordemPerfil(o);
   for(int i=0;i<MENU_N;i++) {
     ord[n++] = o[i];
-    if(o[i]==MENU_INICIO) ord[n++] = MENU_MOSAICO;
+    if(o[i]==MENU_EXPLORAR) ord[n++] = MENU_MOSAICO;
   }
 }
 static int visiveis(void) {
@@ -519,6 +519,7 @@ int menu_visivel(void) { return 1; }
 int menu_destino(void) { return destino; }
 void menu_definir_destino(int d) {
   bc_mosaico(0);
+  if (d == MENU_EXPLORAR) d = MENU_INICIO;
   if (d < 0 || d >= MENU_N) return;
   // O destaque vai para o item que a pessoa ve: a tela do Inicio e o Inicio, e
   // a Home e "Filmes e series" so quando o Inicio mostra outra coisa.
@@ -1063,7 +1064,7 @@ static int tvOrdem(int *lista) {
   int n = 0, i, np = tvPastas(&v), o[MENU_N];
   tvItens(o);
   lista[n++] = MENU_RODAPE;
-  for (i = 0; i < MENU_N; i++) if (mostra(o[i])) { lista[n++] = o[i]; if(o[i]==MENU_INICIO) lista[n++]=MENU_MOSAICO; }
+  for (i = 0; i < MENU_N; i++) if(o[i]==MENU_EXPLORAR) lista[n++]=MENU_MOSAICO; else if (mostra(o[i])) lista[n++] = o[i];
   for (i = 0; i < np; i++) lista[n++] = MENU_ST0 + i;
   return n;
 }
@@ -1078,7 +1079,8 @@ static float tvLayout(float *ys, float *yRotulo) {
   for (i = 0; i < NV_MENU_FOCOS_TV; i++) ys[i] = -1.0f;
   ys[MENU_RODAPE] = 0.0f;
   for (i = 0; i < MENU_N; i++)
-    if (mostra(o[i])) { ys[o[i]] = y; y += TV_LINHA_H; if(o[i]==MENU_INICIO) {ys[MENU_MOSAICO]=y; y+=TV_LINHA_H;} }
+    if(o[i]==MENU_EXPLORAR) { ys[MENU_MOSAICO]=y; y+=TV_LINHA_H; }
+    else if (mostra(o[i])) { ys[o[i]] = y; y += TV_LINHA_H; }
   if (yRotulo) *yRotulo = -1.0f;
   if (np) {
     if (yRotulo) *yRotulo = y;
@@ -1636,7 +1638,7 @@ static TopoCapsula topoSel = { .em = -1 }, topoFoc = { .em = -1 };
 // nao entra: e o circulo avulso.
 static int topoLista(int *ordem) {
   int n = 0, i, o[MENU_N], propria = ordemPerfil(o);
-  for (i = 0; i < MENU_N; i++) if ((propria || o[i] != MENU_BUSCAR) && mostra(o[i])) { ordem[n++] = o[i]; if(o[i]==MENU_INICIO) ordem[n++] = MENU_MOSAICO; }
+  for (i = 0; i < MENU_N; i++) if(o[i]==MENU_EXPLORAR) ordem[n++] = MENU_MOSAICO; else if ((propria || o[i] != MENU_BUSCAR) && mostra(o[i])) ordem[n++] = o[i];
   if (!propria && mostra(MENU_BUSCAR)) ordem[n++] = MENU_BUSCAR;
   return n;
 }
