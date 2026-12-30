@@ -8,7 +8,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization as ser
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-FONTES=('guia.c','home.c','menu.c','perfil.c','perfilsel.c','botoes.c','gfx.c','ajustes.c','agendaui.c','detail.c','reacao.c','ctxmenu.c','ctxlista.c','atualizacao.c','notasfontes.c')
+FONTES=('guia.c','home.c','menu.c','perfil.c','perfilsel.c','botoes.c','gfx.c','ajustes.c','agendaui.c','detail.c','reacao.c','ctxmenu.c','ctxlista.c','atualizacao.c','notasfontes.c','formato.c')
 
 # O ícone e a faixa da TV são achados pelo conteúdo, porque o nome deles muda a cada APK.
 MARCA={'15460a8cee0b5381d04e8d515d465e426ebfbc376450e30827de3fe8eefec7fd':'icone.png','f3f14b352dd47aa9c125dad415dcddb54f251f135778994c53f68f20624f8fed':'faixa.png','0bfc6232fd75db6178b460b4224343a357e87d1391cf3bf26545a7c82bb91da2':'icone-ajustes.png'}
@@ -107,7 +107,7 @@ with tempfile.TemporaryDirectory() as temp, zipfile.ZipFile(apk) as z:
             ('OPC(AJ_BORDA_FOCO), OPC(AJ_MENU_CARTAZ),','OPC(AJ_BORDA_FOCO), OPC(AJ_OK_SEGURAR), OPC(AJ_MENU_CARTAZ),')],
         'ajustes_ux_cenas.inc':[('case AJ_MENU_ORDEM_EDITAR: case AJ_INICIO_CONTEUDO:\n      o.marca','case AJ_MENU_ORDEM_EDITAR: case AJ_INICIO_CONTEUDO: case AJ_MENU_NOMES:\n      o.marca'),
             ('static void ajcCenaOpcao(int sec, int op) {','#include "bc_cenas.inc"\nstatic void ajcCenaOpcao(int sec, int op) {\n  if (bcCena(op)) return;')],
-        'ajustes_ux_dados.inc':[('    case AJ_EP_TAMANHO: return "tamanho','    case AJ_VIDRO_TIPO: return "tipo vidro efeito fosco transparente claro desfocado liquid glass frosted clear blur material";\n    case AJ_VIDRO_IRIS: return "borda arco iris rainbow colorida lateral anel foco contorno vidro edge ring";\n    case AJ_MENU_NOMES: return "menu lateral nomes textos icones rotulos sidebar labels icons";\n    case AJ_OK_SEGURAR: return "segurar pressionar ok menu flutuante roleta sortear aleatorio categorias contexto hold long press roulette random";\n    case AJ_EP_TAMANHO: return "tamanho')],
+        'ajustes_ux_dados.inc':[('    case AJ_EP_TAMANHO: return "tamanho','    case AJ_VIDRO_TIPO: return "tipo vidro efeito fosco transparente claro desfocado liquid glass frosted clear blur material";\n    case AJ_VIDRO_IRIS: return "borda arco iris rainbow colorida lateral anel foco contorno vidro edge ring";\n    case AJ_MENU_NOMES: return "menu lateral nomes textos icones rotulos sidebar labels icons";\n    case AJ_OK_SEGURAR: return "segurar pressionar ok menu flutuante disco roda roleta sortear aleatorio categorias contexto hold long press roulette random";\n    case AJ_EP_TAMANHO: return "tamanho')],
         'ajustes_ux_interacao.inc':[('case AJ_VIDRO_QUALIDADE: return AJ_VIDRO;','case AJ_VIDRO_QUALIDADE: case AJ_VIDRO_TIPO: case AJ_VIDRO_IRIS: return AJ_VIDRO;\n    case AJ_MENU_NOMES: return AJ_MENU_TOPO;\n    case AJ_MENU_CARTAZ: return AJ_OK_SEGURAR;')],
         'ajustes_ux_visual.inc':[('    case AJ_INICIO_CONTEUDO: return','    case AJ_MENU_NOMES: return "aj_panel-left";\n    case AJ_VIDRO_TIPO: return "aj_droplet";\n    case AJ_VIDRO_IRIS: return "aj_sparkle";\n    case AJ_OK_SEGURAR: return "aj_mouse-pointer";\n    case AJ_INICIO_CONTEUDO: return')]}
     for f in src.glob('ajustes_ux*.inc'):
@@ -151,7 +151,7 @@ with tempfile.TemporaryDirectory() as temp, zipfile.ZipFile(apk) as z:
             new={s.name for s in elf.get_section_by_name('.dynsym').iter_symbols() if s.name.startswith('guia_') and s['st_shndx']!='SHN_UNDEF'}
             assert exports==new, exports^new
             ui={s.name for s in elf.get_section_by_name('.dynsym').iter_symbols() if s['st_shndx']!='SHN_UNDEF'}
-            needed={'home_evento','home_desenhar','menu_evento','perfilsel_desenhar','perfil_desenhar','botao_superficie','gfx_chrome','ajustes_menu_topo','agendaui_desenhar','agendaui_evento','detail_desenhar','detail_evento','reacao_evento','reacao_detalhe_dica','ctx_abrir','ctx_evento','ctx_atualizar','ctx_desenhar','ctxlista_tomar','atualizacao_verificar','atualizacao_mostrar_se_houver','atualizacao_abrir','atualizacao_evento','atualizacao_desenhar','nf_texto','nf_norm100'}
+            needed={'home_evento','home_desenhar','menu_evento','perfilsel_desenhar','perfil_desenhar','botao_superficie','gfx_chrome','ajustes_menu_topo','agendaui_desenhar','agendaui_evento','detail_desenhar','detail_evento','reacao_evento','reacao_detalhe_dica','ctx_abrir','ctx_evento','ctx_atualizar','ctx_desenhar','ctxlista_tomar','__vsnprintf_chk','atualizacao_verificar','atualizacao_mostrar_se_houver','atualizacao_abrir','atualizacao_evento','atualizacao_desenhar','nf_texto','nf_norm100'}
             assert needed<=ui, needed-ui
             assert needed<=imports, needed-imports
             print(abi,'UI',len(ui),'símbolos,',len(ui & imports),'referenciados pelo núcleo')

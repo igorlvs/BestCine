@@ -1,4 +1,5 @@
 // As cenas dos ajustes desta edição, na tela virtual de 640 x 360 do ajc.
+extern void bc_gomo(float cx, float cy, float r0, float r1, float ang, float meia, float canto, const float cor[4], float iris, float a);
 extern void bc_iris(GfxRect r, float raio, float esp, float forca, float a);
 static void bcCenaVidro(int op) {
   int i, sel = ajustes_vidro_tipo(), iris = ajustes_vidro_iris();
@@ -31,6 +32,19 @@ static void bcCenaSegurar(void) {
       if (!i) bc_iris(q, 0.5f, ajc_px(6), 1, C.a);
       ajc_barra(cx - 22, cy - 4, 44, i ? 0.6f : 0.0f);
     }
+    return;
+  }
+  if (v == 3) {
+    static const float CL[4] = { .885f, .905f, .955f, .95f }, ES[4] = { .03f, .032f, .045f, 1 };
+    GfxRect m = ajc_r(320, 185, 1, 1);
+    for (i = 6; i >= 0; i--) {
+      float meia = i ? .37f : .46f, th = i ? .46f + (i - .5f) * .894f : 0;
+      if (i) meia = .42f;
+      bc_gomo(m.x, m.y, ajc_px(62), ajc_px(i ? 108 : 118), th, meia, ajc_px(8), i ? CL : ES, i ? 0 : .0f, C.a);
+    }
+    for (i = -1; i <= 1; i++) bc_gomo(m.x, m.y, ajc_px(124), ajc_px(152), i * .42f, .20f, ajc_px(7), i ? CL : ES, i ? 0 : 1, C.a);
+    ajc_ret(264, 129, 112, 112, 56, 0.94f, 0.95f, 0.98f, 1);
+    ajc_ret(294, 176, 52, 9, 4, 0.08f, 0.08f, 0.1f, 1); ajc_ret(302, 192, 36, 6, 3, 0.4f, 0.43f, 0.5f, 1);
     return;
   }
   ajc_ret(190, 40, 260, 280, 60, 0.08f, 0.09f, 0.12f, 0.94f);

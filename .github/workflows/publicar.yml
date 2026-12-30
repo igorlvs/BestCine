@@ -1,0 +1,21 @@
+# Ao receber uma tag v1.1.39.1, cria a release com o APK de mesmo número.
+# O texto vem de novidades.md. O APK chega pronto e assinado: nada é montado aqui.
+name: Publicar versão
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Criar a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk="BestCine-Prisma-${GITHUB_REF_NAME#v}-android-tv.apk"
+          test -f "$apk"
+          gh release create "$GITHUB_REF_NAME" "$apk" --verify-tag --latest \
+            --title "BestCine Prisma ${GITHUB_REF_NAME#v}" --notes-file novidades.md

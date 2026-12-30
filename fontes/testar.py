@@ -92,7 +92,7 @@ with tempfile.TemporaryDirectory() as tmp:
         exe=path/(nome+'.exe')
         subprocess.run([*sys.argv[1:],*extra,'-I',str(root),'-I',tmp,str(arq),'-o',str(exe)],check=True)
         return subprocess.run([str(exe)],check=True,capture_output=True,text=True,encoding='utf8').stdout
-    casos=[('atualizacao',root/'teste_atualizacao.c',[]),('nota',root/'teste_nota.c',[]),('foco',root/'teste_foco.c',[]),('mosaico',root/'teste_mosaico.c',[]),
+    casos=[('formato',root/'teste_formato.c',[]),('atualizacao',root/'teste_atualizacao.c',[]),('nota',root/'teste_nota.c',[]),('foco',root/'teste_foco.c',[]),('mosaico',root/'teste_mosaico.c',[]),
            ('controle',c,[]),('controle_largo',c,['-DNV_TELA_W=2340.0f'])]
     with ThreadPoolExecutor(5) as fila:
         for saida in fila.map(rodar,casos):

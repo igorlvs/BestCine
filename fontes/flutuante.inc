@@ -21,7 +21,7 @@ int  reacao_nota(const char *imdb);
 
 enum { FL_VER, FL_LISTA, FL_NOTA, FL_SORTEAR, FL_CATEGORIAS, FL_VISTO, FL_MAIS, FL_N };
 static struct {
-  int aberto, foco, soltar, ok, daHome;
+  int aberto, foco, soltar, ok, daHome, disco;
   float anim, vAnim, fa[FL_N], x, y, vx, vy, dip;
   // O título, copiado: a home e o mural podem trocar tudo por baixo.
   char id[24], titulo[160], meta[96], genero[96]; char *capa;
@@ -60,6 +60,8 @@ static void flPreencher(const char *id,const char *titulo,const char *meta,const
   free(fl.capa); fl.capa=strdup(capa?capa:"");
   fl.tmdb=tmdb; fl.serie=serie;
 }
+static void diZerar(void);
+int bc_gomo_vale(void);
 static void flMostrar(GfxRect r,int daHome,int soltar) {
   int pedido=fl.pedido;                      // um pedido antigo ainda precisa ser engolido
   fl.aberto=1; fl.foco=FL_VER; fl.soltar=soltar; fl.ok=0; fl.daHome=daHome; fl.origem=r;
@@ -67,6 +69,8 @@ static void flMostrar(GfxRect r,int daHome,int soltar) {
   fl.espera=-1; fl.falhou=0; fl.tempo=0; fl.aviso=NULL; fl.avisoT=0; fl.pedido=pedido;
   bc.ok=0; bc.passo++;
   flLer();
+  fl.disco=ajustes_ok_segurar()==3 && bc_gomo_vale();
+  if(fl.disco) diZerar();
 }
 static int flAbrirMosaico(int soltar) {
   const BcFilme *f=bcAtual(); int i=bcIndiceCatalogo(f);
@@ -214,6 +218,11 @@ static void flPublicar(int i,int tocar) {
   publicarItemFoco();
   if(tocar) pedidoTocar=1; else pedidoAbrir=1;
 }
+enum { FL_FICHA=FL_N };
+static struct { int sub, foco, visto, tecla, giro; float a, va, pos, vpos, fa[BC_NTEMA+1], texto; } di;
+static void diOk(void);
+static void diAndar(int dx,int dy);
+static void diAtualizar(float dt);
 static void flFazer(int acao) {
   int i;
   if(acao==FL_SORTEAR) { soComecar(flTema(),bcGosto.tipo); return; }
@@ -221,7 +230,7 @@ static void flFazer(int acao) {
   if(acao==FL_MAIS) { flFechar(); fl.anim=0; bcMenuClassico(); return; }
   i=flIndice();
   if(i<0) { fl.espera=acao; fl.falhou=0; fl.tempo=0; flPedir(); return; }   // a ficha ainda vem
-  if(acao==FL_VER) { flPublicar(i,1); flFechar(); return; }
+  if(acao==FL_VER || acao==FL_FICHA) { flPublicar(i,acao==FL_VER); flFechar(); return; }
   if(acao==FL_NOTA) {
     if(reacao_detalhe_abrir(cat_item_exato(i))) { flFechar(); fl.notando=1; fl.notaFim=0; }
     else flAvisar("Este título ainda não aceita nota");
@@ -281,19 +290,20 @@ static int sobreEvento(const SDL_Event *e) {
     if(*soltar) { *soltar=0; return 1; }
     if(!*aperto) return 1;
     *aperto=0;
-    if(fl.aberto) { if(fl.espera<0) flFazer(fl.foco); } else rtOk();
+    if(fl.aberto) { if(fl.espera<0) { if(fl.disco) diOk(); else flFazer(fl.foco); } } else rtOk();
     return 1;
   }
   if(!desce) return 1;
   if(bcTeclaVoltar(k)) {
-    if(fl.aberto) flFechar();
+    if(fl.aberto) { if(fl.disco && di.sub && fl.espera<0) di.sub=0; else flFechar(); }
     else { if(!rt.aplicado && bc.ativo) rtAplicar(); rt.aberto=0; }
     return 1;
   }
   if(fl.aberto) {
     fl.ok=0;
     if(fl.espera>=0) return 1;
-    if(k==SDLK_LEFT) flAndar(-1,0); else if(k==SDLK_RIGHT) flAndar(1,0);
+    if(fl.disco) { if(k==SDLK_LEFT||k==SDLK_RIGHT||k==SDLK_UP||k==SDLK_DOWN) diAndar(k==SDLK_LEFT?-1:k==SDLK_RIGHT,k==SDLK_UP?-1:k==SDLK_DOWN); }
+    else if(k==SDLK_LEFT) flAndar(-1,0); else if(k==SDLK_RIGHT) flAndar(1,0);
     else if(k==SDLK_UP) flAndar(0,-1); else if(k==SDLK_DOWN) flAndar(0,1);
   } else { rt.ok=0; rtTecla(k); }
   return 1;
@@ -308,7 +318,8 @@ static void sobreAtualizar(float dt) {
   }
   if(fl.aberto || fl.anim>0) {
     float x,y;
-    fl.anim=flPasso(&fl.vAnim,fl.anim,fl.aberto?1:0,dt,fl.aberto?14:22);
+    fl.anim=flPasso(&fl.vAnim,fl.anim,fl.aberto?1:0,dt,fl.aberto?(fl.disco?10.5f:14):22);
+    if(fl.disco) diAtualizar(dt);
     if(!fl.aberto && fl.anim<.01f) fl.anim=fl.vAnim=0;
     flPos(fl.foco,&x,&y);
     fl.x=flPasso(&fl.vx,fl.x,x,dt,22); fl.y=flPasso(&fl.vy,fl.y,y,dt,22);
@@ -336,21 +347,32 @@ static void sobreAtualizar(float dt) {
 }
 
 // --- desenho -----------------------------------------------------------------
+// Uma seta feita de dois traços: não depende de a fonte da TV ter o sinal.
+static void flSeta(float x,float y,float s,int lado,float a) {
+  float l=s*1.02f, e=s*.24f;
+  for(int k=-1;k<=1;k+=2) {
+    float my=y+k*s*.36f;
+    gfx_girar(k*lado*-.7853982f,x,my);
+    gfx_cor((GfxRect){x-l*.5f,my-e*.5f,l,e},.5f,1,1,1,a);
+  }
+  gfx_sem_girar();
+}
+static float flTinta[3]={1,1,1};   // o disco pinta os mesmos ícones de escuro
 static void flDado(float x,float y,float s,float a) {
   GfxRect r=bcCirculo(x,y,s*.82f);
-  gfx_anel(r,.24f,s*.075f,1,1,1,a);
-  for(int i=0;i<5;i++) { float dx=i==4?0:(i&1?1:-1)*s*.19f, dy=i==4?0:(i&2?1:-1)*s*.19f; gfx_cor(bcCirculo(x+dx,y+dy,s*.115f),.5f,1,1,1,a); }
+  gfx_anel(r,.24f,s*.075f,flTinta[0],flTinta[1],flTinta[2],a);
+  for(int i=0;i<5;i++) { float dx=i==4?0:(i&1?1:-1)*s*.19f, dy=i==4?0:(i&2?1:-1)*s*.19f; gfx_cor(bcCirculo(x+dx,y+dy,s*.115f),.5f,flTinta[0],flTinta[1],flTinta[2],a); }
 }
 static void flRodinha(float x,float y,float s,float a) {
-  gfx_anel(bcCirculo(x,y,s*.92f),.5f,s*.075f,1,1,1,a);
-  for(int i=0;i<4;i++) { gfx_girar(i*.7853982f,x,y); gfx_cor((GfxRect){x-s*.42f,y-s*.032f,s*.84f,s*.064f},.5f,1,1,1,a*.9f); }
+  gfx_anel(bcCirculo(x,y,s*.92f),.5f,s*.075f,flTinta[0],flTinta[1],flTinta[2],a);
+  for(int i=0;i<4;i++) { gfx_girar(i*.7853982f,x,y); gfx_cor((GfxRect){x-s*.42f,y-s*.032f,s*.84f,s*.064f},.5f,flTinta[0],flTinta[1],flTinta[2],a*.9f); }
   gfx_sem_girar();
 }
 static void flIcone(int i,float x,float y,float s,float a) {
   const char *n=i==FL_VER?"pl_play-f":i==FL_LISTA?(fl.salvo?"aj_check":"aj_plus"):i==FL_NOTA?(fl.nota?"pl_star-f":"pl_star"):fl.visto?"aj_circle-check":"aj_eye";
   if(i==FL_SORTEAR) { flDado(x,y,s,a); return; }
   if(i==FL_CATEGORIAS) { flRodinha(x,y,s,a); return; }
-  gfx_icone(bcCirculo(x,y,s),n,1,1,1,a);
+  gfx_icone(bcCirculo(x,y,s),n,flTinta[0],flTinta[1],flTinta[2],a);
 }
 static void flToque(int i,int b) { (void)b; if(!fl.aberto || fl.espera>=0) return; if(i<0) { flFechar(); return; } fl.foco=i; flFazer(i); }
 static void flPassar(int i,int b) { (void)b; if(fl.aberto && i>=0) fl.foco=i; }
@@ -421,6 +443,7 @@ static void flDesenhar(void) {
   }
   gfx_sem_transformar();
 }
+#include "disco.inc"
 static void rtToque(int d,int b) {
   (void)b; if(!rt.aberto) return;
   if(d==99) { rt.nivel=1; rtOk(); } else if(d==98) { rtAplicar(); rt.aberto=0; }
@@ -458,11 +481,15 @@ static void rtDesenhar(void) {
   if(rt.hub>.02f && !bc_iris_foco(hub,.5f,7*u,rt.hub*a)) gfx_anel(hub,.5f,4*u,.93f,.97f,1,.95f*rt.hub*a);
   tema=rtTema();
   snprintf(s,sizeof s,tema<0?"Sortear um título":"Sortear em %s",tema<0?"":BC_TEMA[tema].nome);
-  flDado(cx,cy-346*u,46*u,a*(.75f+.25f*rt.hub));
-  bcTexto(TXT_HEADLINE,s,cx,cy-291*u,560*u,0,a);
-  snprintf(s,sizeof s,rt.nivel?"‹  %s  ›":"%s",BC_TIPO[rt.tipo]);
-  bcTexto(TXT_BODY,s,cx,cy-246*u,560*u,!rt.nivel,a);
-  if(rt.aberto) { ponteiro_alvo(cx-300*u,cy-390*u,600*u,125*u,NULL,rtToque,99,0); ponteiro_alvo(cx-300*u,cy-265*u,600*u,60*u,NULL,rtToque,97,0); }
+  flDado(cx,cy-362*u,44*u,a*(.75f+.25f*rt.hub));
+  bcTexto(TXT_HEADLINE,s,cx,cy-314*u,560*u,0,a);
+  // Filmes ou séries: a cápsula fica sempre à vista e acende quando os lados a trocam.
+  { float cy2=cy-262*u, lg=txt_largura(TXT_BODY,BC_TIPO[rt.tipo])+132*u; GfxRect p={cx-lg*.5f,cy2-27*u,lg,54*u};
+    gfx_cor(p,.5f,1,1,1,(.07f+.13f*rt.hub)*a);
+    gfx_anel(p,.5f,1.6f*u,.88f,.93f,1,(.22f+.40f*rt.hub)*a);
+    flSeta(p.x+30*u,cy2,15*u,-1,(.55f+.45f*rt.hub)*a); flSeta(p.x+p.w-30*u,cy2,15*u,1,(.55f+.45f*rt.hub)*a);
+    bcTexto(TXT_BODY,BC_TIPO[rt.tipo],cx,cy2,lg-110*u,0,a); }
+  if(rt.aberto) { ponteiro_alvo(cx-300*u,cy-400*u,600*u,108*u,NULL,rtToque,99,0); ponteiro_alvo(cx-300*u,cy-292*u,600*u,62*u,NULL,rtToque,97,0); }
 }
 static void soDesenhar(void) {
   float u=bcEscala(), a=anim_clamp(so.t*5,0,1); char s[96]; GfxRect r;
@@ -473,4 +500,4 @@ static void soDesenhar(void) {
   gfx_girar(so.t*5,r.x+44*u,r.y+r.h*.5f); flDado(r.x+44*u,r.y+r.h*.5f,34*u,a); gfx_sem_girar();
   bcTexto(TXT_HEADLINE,s,r.x+r.w*.5f+22*u,r.y+r.h*.5f,r.w,0,a);
 }
-static void sobreDesenhar(void) { soDesenhar(); flDesenhar(); rtDesenhar(); }
+static void sobreDesenhar(void) { soDesenhar(); if(fl.disco) diDesenhar(); else flDesenhar(); rtDesenhar(); }

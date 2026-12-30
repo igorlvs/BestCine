@@ -136,6 +136,10 @@ int  reacao_detalhe_abrir(const CatItem *ci) {notaAberta=ci!=NULL;return notaAbe
 void reacao_detalhe_dica(const CatItem *ci,float a) {(void)ci;(void)a;}
 int  reacao_nota(const char *id) {(void)id;return 0;}
 static void bcMenuClassico(void) {classico++;}
+#define txt_desenhar_tom(...) ((void)0)
+#define anim_mistura(a,b,t) ((a)+((b)-(a))*(t))
+int  bc_gomo_vale(void) {return 1;}
+void bc_gomo(float a,float b,float c,float d,float e,float f,float g,const float *h,float i,float j) {(void)a;(void)b;(void)c;(void)d;(void)e;(void)f;(void)g;(void)h;(void)i;(void)j;}
 #include "flutuante.inc"
 static void key(int type,int sym) {SDL_Event e={type,{{sym},0}};if(!sobreEvento(&e)) bcEvento(&e);}
 static void draw(void){quadro++;relogio+=16;if(bc.ativo)bcAtualizar(.016f);sobreAtualizar(.016f);if(bc.ativo)bcDesenhar();sobreDesenhar();}
@@ -251,6 +255,23 @@ int main(void) {
  toque(SDLK_AC_BACK);assert(!so.fase && bc.ativo && bc.tema==0);
  // Movimento reduzido: vai direto ao resultado.
  reduz=1;soComecar(0,1);for(int i=0;i<40;i++)draw();assert(fl.aberto);reduz=0;fl.aberto=0;
+ // O menu em disco: as setas dão a volta, o OK abre as opções e o Voltar fecha uma camada por vez.
+ segurar=3; { int antes=salvo; char alvo[160]; for(int i=0;i<200 && strncmp(bcAtual()->id,"tmdb:",5)==0;i++) {key(SDL_KEYDOWN,SDLK_RIGHT);draw();}
+ pedidoAbrir=pedidoTocar=0; strcpy(alvo,bcAtual()->titulo); segura(); draw(); assert(fl.aberto && fl.disco && fl.foco==FL_VER && !di.sub && !strcmp(fl.titulo,alvo));
+ key(SDL_KEYDOWN,SDLK_RIGHT);assert(fl.foco==FL_LISTA);key(SDL_KEYDOWN,SDLK_DOWN);assert(fl.foco==FL_NOTA);key(SDL_KEYDOWN,SDLK_DOWN);assert(fl.foco==FL_VISTO);
+ key(SDL_KEYDOWN,SDLK_LEFT);assert(fl.foco==FL_SORTEAR);key(SDL_KEYDOWN,SDLK_UP);assert(fl.foco==FL_CATEGORIAS);key(SDL_KEYDOWN,SDLK_UP);assert(fl.foco==FL_VER);
+ key(SDL_KEYDOWN,SDLK_LEFT);assert(fl.foco==FL_CATEGORIAS);key(SDL_KEYDOWN,SDLK_RIGHT);key(SDL_KEYDOWN,SDLK_DOWN);assert(fl.foco==FL_VISTO);key(SDL_KEYDOWN,SDLK_UP);assert(fl.foco==FL_VER);
+ for(int i=0;i<6;i++) {key(SDL_KEYDOWN,SDLK_LEFT);assert(fl.foco!=FL_VER || i==5);} key(SDL_KEYDOWN,SDLK_RIGHT);assert(fl.foco==FL_LISTA);key(SDL_KEYDOWN,SDLK_LEFT);assert(fl.foco==FL_VER);
+ toque(SDLK_RETURN);draw();assert(di.sub && !di.foco && fl.aberto && !pedidoTocar);key(SDL_KEYDOWN,SDLK_LEFT);assert(!di.foco);
+ toque(SDLK_AC_BACK);assert(!di.sub && fl.aberto);key(SDL_KEYDOWN,SDLK_UP);assert(di.sub);key(SDL_KEYDOWN,SDLK_DOWN);assert(!di.sub && fl.foco==FL_VER);
+ if(fl.id[0]) { toque(SDLK_RETURN);key(SDL_KEYDOWN,SDLK_RIGHT);toque(SDLK_RETURN);assert(pedidoAbrir && !pedidoTocar && !fl.aberto);pedidoAbrir=0;segura();
+  toque(SDLK_RETURN);toque(SDLK_RETURN);assert(pedidoTocar && !pedidoAbrir && !fl.aberto);pedidoTocar=0;segura();
+  fl.foco=FL_LISTA;toque(SDLK_RETURN);assert(fl.aberto && salvo==!antes);toque(SDLK_RETURN);assert(salvo==antes); }
+ fl.foco=FL_CATEGORIAS;toque(SDLK_RETURN);assert(di.sub && rt.lista[di.foco]==bc.tema+1);for(int i=0;i<40;i++){key(SDL_KEYDOWN,SDLK_UP);key(SDL_KEYDOWN,SDLK_RIGHT);draw();}
+ assert(di.foco==rt.n-1);{int quer=rt.lista[di.foco]-1;toque(SDLK_RETURN);assert(!fl.aberto && bc.ativo && bc.tema==quer);}
+ for(int i=0;i<200;i++)draw();segura();fl.foco=FL_SORTEAR;toque(SDLK_RETURN);assert(di.sub && di.foco==bcGosto.tipo);while(di.foco<2)key(SDL_KEYDOWN,SDLK_LEFT);
+ toque(SDLK_RETURN);assert(so.fase==1 && bcGosto.tipo==2 && !fl.aberto);toque(SDLK_AC_BACK); }
+ segurar=0;fl.disco=0;
  // Da Home só entram filme e série; "Menu completo" devolve o menu do app.
  assert(!flAbrirHome(-1,0));strcpy(dados[7].tipo,"colecao");assert(!flAbrirHome(7,0));strcpy(dados[7].tipo,"movie");
  assert(flAbrirHome(7,0));fl.foco=FL_MAIS;toque(SDLK_RETURN);assert(classico==1 && !fl.aberto);
@@ -265,5 +286,5 @@ int main(void) {
  for(int i=0;i<MAX_FIL;i++) fileiras[i]=(Fileira){0,41,0,i*41};
  nFileiras=MAX_FIL;bc_mosaico(1);draw();assert(bc.n==MAX_FIL*MAX_CARDS-3);
  remove("mosaico.txt.teste");
- printf("OK: 0..120 titulos sem rede, 1400 passos sem repetir com rede (%d paginas), foco, menu, OK, ficha de fora, voltar, repetidos, categorias, tipos, menu do titulo, roleta e sorteio.\n",pedidos);
+ printf("OK: 0..120 titulos sem rede, 1400 passos sem repetir com rede (%d paginas), foco, menu, OK, ficha de fora, voltar, repetidos, categorias, tipos, menu do titulo, menu em disco, roleta e sorteio.\n",pedidos);
 }

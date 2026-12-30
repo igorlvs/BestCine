@@ -42,10 +42,15 @@ O app consulta a [release mais recente deste repositório](https://github.com/ig
 
 1. Em `fontes/base.json`, some 1 a `edicao` a cada release. Quando a base muda, o `atualizar.py` volta o número para 1. A versão fica `1.1.39.1`, `1.1.39.2` e assim por diante.
 2. Monte o APK com a chave do Igor. O `montar.py` mostra no fim a tag e o nome do arquivo.
-3. Crie a release com a tag `v1.1.39.1` e anexe `BestCine-Prisma-1.1.39.1-android-tv.apk`. O final `-android-tv.apk` é obrigatório: é por ele que a TV acha o arquivo entre os de outras plataformas.
-4. Não marque como rascunho nem pré-lançamento. O app não enxerga essas releases.
-5. O texto da release aparece no aviso da TV. Escreva as novidades em tópicos curtos. O que vier depois de um título `## Notas` fica só no GitHub.
+3. Troque o APK da raiz pelo novo, `BestCine-Prisma-1.1.39.1-android-tv.apk`. O final `-android-tv.apk` é obrigatório: é por ele que a TV acha o arquivo entre os de outras plataformas.
+4. Escreva as novidades em `novidades.md`, em tópicos curtos, porque esse texto aparece no aviso da TV. O que vier depois de um título `## Notas` fica só no GitHub.
+5. Atualize o link e o SHA-256 no `README.md` e envie tudo para o `main`.
+6. Envie a tag: `git tag v1.1.39.1` e `git push origin v1.1.39.1`. O GitHub cria a release com o APK sozinho, pelo `.github/workflows/publicar.yml`.
+
+Se criar a release à mão, não marque como rascunho nem pré-lançamento. O app não enxerga essas releases.
 
 O aviso aparece sozinho uma vez por versão. As edições até a 1.1.38 ainda consultam o repositório original, então a primeira instalação de uma edição 1.1.39 é manual.
+
+`fontes/formato.c` existe por causa do Android 7: lá, o `snprintf` do sistema para no primeiro acento ou símbolo do molde, e o texto some. O módulo resolve isso para o app inteiro, então não precisa evitar acentos nos moldes.
 
 `fontes/atualizacao.c` e `fontes/notasfontes.c` são cópias do original com poucas linhas próprias, marcadas com `EDICAO PRISMA`. O segundo mantém a nota do TMDB em porcentagem, como já era.

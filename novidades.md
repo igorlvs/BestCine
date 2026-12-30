@@ -1,0 +1,14 @@
+- Novo Menu em disco ao segurar OK, em Ajustes, na opção Ao segurar OK
+- A seleção do menu do topo fica no centro do nome
+- A escolha entre filmes e séries não some mais na roleta
+- O fundo da tela de perfis voltou
+- O app avisa quando sai uma versão nova
+- Correções do BestCine 1.1.39
+
+## Notas
+
+Para TV Box, Mi Box, Fire TV e Google TV: TCL (C6K+), Philips, Sony, Philco, Xiaomi, Chromecast e outras com Android 7 ou mais recente. Baixe o arquivo que termina em `-android-tv.apk`.
+
+Quem tem a 1.1.38 ou a edição Vidro pode instalar por cima e manter os dados. Essa primeira instalação é manual, e as próximas chegam pelo aviso no app.
+
+Testado em um celular Android com a tela em 1920 × 1080: perfis, menu do topo, roleta, Menu em disco na tela inicial e no Mosaico, e prévia de canal ao vivo. As correções ainda não foram conferidas em um Fire TV Stick. A atualização de uma edição para a seguinte só poderá ser testada quando sair a próxima.

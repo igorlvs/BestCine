@@ -2,12 +2,16 @@
   <img src="capturas/abertura.webp" alt="BestCine Prisma: a tela do Mosaico recebe um feixe de luz branca e o devolve em arco-íris" width="100%">
 </p>
 
+<h3 align="center">TV Box · Mi Box · Fire TV · Google TV</h3>
+
+<p align="center">TCL (C6K+), Philips, Sony, Philco, Xiaomi, Chromecast e outras com Android TV</p>
+
 <p align="center">
-  <a href="https://github.com/igorlvs/BestCine/raw/main/BestCine-Prisma-1.1.38.apk"><img src="capturas/baixar.png" alt="Baixar o APK" width="260"></a>
+  <a href="https://github.com/igorlvs/BestCine/releases/download/v1.1.39.1/BestCine-Prisma-1.1.39.1-android-tv.apk"><img src="capturas/baixar.png" alt="Baixar o APK para TV Box, Mi Box, Fire TV e Google TV" width="260"></a>
 </p>
 
 <p align="center">
-  Android TV e Fire TV com processador ARM, Android 7 ou mais recente.<br>
+  Versão 1.1.39.1. Um APK só para 32 e 64 bits, com Android 7 ou mais recente.<br>
   <a href="#instalar">Como instalar</a> &nbsp;&nbsp; <a href="#no-controle-remoto">Controle remoto</a> &nbsp;&nbsp; <a href="#para-quem-quer-montar">Código e montagem</a>
 </p>
 
@@ -26,6 +30,12 @@ Filmes e séries do catálogo do TMDB em uma parede que continua para todos os l
 O menu flutuante nasce em cima da capa. Dali você assiste, guarda na lista, dá nota, marca como visto ou pede um título sorteado. Funciona no Mosaico e na tela inicial.
 
 <p align="center"><img src="capturas/menu-flutuante.webp" alt="Menu flutuante de vidro com seis ações em volta da capa" width="100%"></p>
+
+### Menu em disco
+
+Um segundo desenho para o mesmo menu. A cápsula se abre em uma roda, o gomo em foco cresce, e o OK mostra as opções dele em um anel de fora: assistir ou abrir a ficha, sortear filme ou série, ir para uma categoria. Para usar, escolha Menu em disco em Ajustes, na opção Ao segurar OK. O menu flutuante continua sendo o padrão.
+
+<p align="center"><img src="capturas/menu-disco.webp" alt="Menu em disco com sete gomos em volta do centro e as opções do gomo em foco em um anel de fora" width="100%"></p>
 
 ## Roleta de categorias
 
@@ -56,7 +66,7 @@ Os perfis viraram cartões quadrados, e Jogos de hoje, no Guia de TV, agora tem 
 | Borda arco-íris | No item em foco, Em todo o vidro ou Desligada |
 | Posição do menu | No topo ou Na lateral |
 | Nomes no menu lateral | Só no item em foco, Nunca ou Sempre |
-| Ao segurar OK | Menu flutuante, Roleta de categorias ou Menu clássico |
+| Ao segurar OK | Menu flutuante, Menu em disco, Roleta de categorias ou Menu clássico |
 
 O desfoque nas bordas do Mosaico também é opcional e vem desligado. Com animações reduzidas ou efeitos mínimos, os movimentos dão lugar a trocas simples. Se a TV não acompanhar o Mosaico, os painéis dele perdem o vidro sozinhos.
 
@@ -66,6 +76,7 @@ O desfoque nas bordas do Mosaico também é opcional e vem desligado. Com anima�
 | --- | --- |
 | Mosaico | As setas andam, OK abre a ficha e Voltar mostra ou esconde o menu. |
 | Menu flutuante | Segure OK para abrir. As setas trocam a ação, OK confirma e Voltar fecha. |
+| Menu em disco | As setas giram a roda. OK abre as opções do gomo ou faz a ação, e Voltar fecha uma camada por vez. |
 | Roleta | ← e → giram e OK fica na categoria. ↓ vai ao centro, onde ← e → alternam filmes e séries e OK sorteia. |
 | Nota | ← e → mudam meia estrela, 1 a 5 escolhem direto e OK salva. ↓ leva a Gostei, Mais ou menos e Não gostei. |
 | Guia de TV | A tecla Menu abre o guia. Pare em um canal para ver a prévia, OK abre em tela cheia e OK longo marca como favorito. |
@@ -75,29 +86,31 @@ O provedor pode contar a prévia de um canal como reprodução.
 
 ## Instalar
 
-1. [Baixe o APK](https://github.com/igorlvs/BestCine/raw/main/BestCine-Prisma-1.1.38.apk) e abra o arquivo no aparelho.
+1. [Baixe o APK](https://github.com/igorlvs/BestCine/releases/download/v1.1.39.1/BestCine-Prisma-1.1.39.1-android-tv.apk) e abra o arquivo no aparelho.
 2. Autorize a instalação de fontes desconhecidas, se o sistema pedir.
 3. Entre com a sua conta.
 
 Quem já usa a edição Vidro pode instalar por cima e manter os dados. O Prisma fica ao lado do BestCine oficial, com login próprio, e as atualizações oficiais não o substituem.
 
-SHA-256 do APK: `51a2f625db4fc474a11bc3afd6beadd4cf625af39c211ecdca64b631bbdc5b78`
+A partir da 1.1.39.1, o app procura versões novas neste repositório quando abre e avisa na TV. Você também pode procurar em Ajustes, no botão Procurar atualização. Quem tem a 1.1.38 precisa instalar esta versão à mão uma vez.
+
+SHA-256 do APK: `54ad04621e3ee8e475575a91463e6d893302b68f28b621e5e5095cf5462189f6`
 
 ## Para quem quer montar
 
 <details>
 <summary>O que foi testado</summary>
 
-Em um celular Android, por adb: Mosaico com o menu no alto e na lateral, menu flutuante, roleta, sorteio, os três tipos de vidro, a borda arco-íris e as opções de "Ao segurar OK". As imagens desta página vieram desse celular. O desenho da tela de perfis caiu de cerca de 3,3 para 1,7 ms por quadro.
+Em um celular Android, por adb, com a tela em 1920 × 1080: fundo dos perfis, seleção do menu do topo nos nove itens, roleta com a troca de filmes e séries, Menu em disco na tela inicial e no Mosaico, abertura da ficha pelo disco e prévia de um canal ao vivo.
 
-No menu flutuante, Assistir, Minha lista, Dar nota e Já vi não foram confirmados até o fim, para não mexer na conta usada no teste. Esta versão ainda não foi medida em um Fire TV Stick.
+Assistir, Minha lista, Nota e Já vi, nos menus de segurar OK, passaram nos testes automáticos, mas não foram confirmados até o fim no aparelho, para não mexer na conta usada. As correções da 1.1.39.1 ainda não foram conferidas em um Fire TV Stick, e a atualização de uma edição para a seguinte só poderá ser testada quando sair a próxima.
 
 </details>
 
 <details>
 <summary>Reconstruir o APK</summary>
 
-A pasta [fontes](fontes/) tem os módulos alterados, os testes e a licença GPL v3. A base é a [revisão original 1.1.38](https://github.com/BestCine/BestCine-TV/tree/d5d7e7bb5943b56ce3d908f2c4fca2e8358985c0). O script confere o hash do APK original e mantém o núcleo, os serviços de conta e os reprodutores.
+A pasta [fontes](fontes/) tem os módulos alterados, os testes e a licença GPL v3. A base é a [revisão original 1.1.39](https://github.com/BestCine/BestCine-TV/tree/2566e9580f18f05be5c569effe2b1e88e78c0689). O script confere o hash do APK original e mantém o núcleo, os serviços de conta e os reprodutores.
 
 No Windows, use Python 3.12 com pyelftools e cryptography, Android NDK r27c com clang no PATH, JDK, Android Build Tools com zipalign e lib/apksigner.jar. Coloque os cabeçalhos SDL 2.30.9, SDL_image 2.8.2 e SDL_ttf 2.22.0 em includes/SDL2. A assinatura fica em `%LOCALAPPDATA%\BestCineGuiaLocal`. Em outro computador o script cria uma chave nova. Não compartilhe a chave de assinatura.
 

@@ -1828,11 +1828,21 @@ static float topoCobre(float px, float pw, const TopoCapsula *c) {
   return limita01((hi - lo) / pw);
 }
 
+// A tira como foi DESENHADA: no desenho o texto e medido na escala da camada,
+// e fora dele cada rotulo sai com fracoes de pixel a mais ou a menos. Somadas
+// nos dez rotulos, em 1080p a capsula parava uns 13 px a esquerda da Busca.
+static TopoTira topoVista;
+static int topoMesma(const TopoTira *t) {
+  int o[NV_MENU_FOCOS], n = topoLista(o), k;
+  if (n != t->n) return 0;
+  for (k = 0; k < n; k++) if (o[k] != t->ordem[k]) return 0;
+  return 1;
+}
 static void topoAtualizar(float dt) {
   TopoTira t;
   int pousa = anim_politica_reduzida || ajustes_animacoes_reduzidas();
   tvPilAlfa = anim_mola(tvPilAlfa, tvPilAlvo, dt, TV_MOLA_PILULA);
-  topoMedir(&t);
+  if (topoMesma(&topoVista)) t = topoVista; else topoMedir(&t);
   topoCapsulaPasso(&topoSel, &t, topoIndice(t.ordem, t.n, paginaAtual()), pousa, dt);
   topoCapsulaPasso(&topoFoc, &t, aberto ? topoIndice(t.ordem, t.n, linha) : -1, pousa, dt);
 }
@@ -1892,6 +1902,7 @@ static void topoDesenhar(void) {
   int focos = aberto || desliza >= 0.002f || expande > 0.004f;
   MenuGeo g = { 0 }, gAv = { 0 };
   topoMedir(&t);
+  topoVista = t;
   x0 = floorf((NV_TELA_W - t.larg) * 0.5f);   // compacta e centrada na tela
   y = TOPO_CY - TOPO_PILULA_H * 0.5f;
   g.x = x0 - TOPO_TRILHA; g.y = TOPO_Y; g.w = t.larg + 2.0f * TOPO_TRILHA; g.h = TOPO_H; g.raio = TOPO_H * 0.5f;

@@ -771,7 +771,7 @@ static const char *V_INICIO_CONTEUDO[] = { "Filmes e séries", "Guia TV", "Mosai
 static const char *V_VIDRO_TIPO[] = { "Fosco", "Transparente", "Desfocado" };
 static const char *V_VIDRO_IRIS[] = { "No item em foco", "Em todo o vidro", "Desligada" };
 static const char *V_MENU_NOMES[] = { "Só no item em foco", "Nunca", "Sempre" };
-static const char *V_OK_SEGURAR[] = { "Menu flutuante", "Roleta de categorias", "Menu clássico" };
+static const char *V_OK_SEGURAR[] = { "Menu flutuante", "Roleta de categorias", "Menu clássico", "Menu em disco" };
 static const char *V_BC_STR_TIPO[] = { "Filmes e Séries", "Só Filmes", "Só Séries" };
 static const char *V_PERFIL_IDADE[] = { "Desligado (18+)", "Livre (L)", "Até 10 anos", "Até 12 anos", "Até 14 anos", "Até 16 anos" };
 _Static_assert(DEBRID_RD == 0 && DEBRID_TB == 1 && DEBRID_PM == 2 && DEBRID_AD == 3,
@@ -1940,7 +1940,7 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Tipo de vidro", V_VIDRO_TIPO, 3),                           // local: vidroTipoLocal
   ESC("Borda arco-íris", V_VIDRO_IRIS, 3),                         // local: vidroIrisLocal
   ESC("Nomes no menu lateral", V_MENU_NOMES, 3),                   // local: menuNomesLocal
-  ESC("Ao segurar OK", V_OK_SEGURAR, 3),                           // local: okSegurarLocal
+  ESC("Ao segurar OK", V_OK_SEGURAR, 4),                           // local: okSegurarLocal
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -3685,7 +3685,7 @@ int ajustes_menu_topo(void) {
 int ajustes_vidro_tipo(void) { return valor[AJ_VIDRO_TIPO] == 1 ? 1 : valor[AJ_VIDRO_TIPO] == 2 ? 2 : 0; }   // 0 fosco, 1 transparente, 2 desfocado
 int ajustes_vidro_iris(void) { return valor[AJ_VIDRO_IRIS] == 1 ? 1 : valor[AJ_VIDRO_IRIS] == 2 ? 2 : 0; }   // 0 foco, 1 todo o vidro, 2 desligada
 int ajustes_menu_nomes(void) { return valor[AJ_MENU_NOMES] == 1 ? 1 : valor[AJ_MENU_NOMES] == 2 ? 2 : 0; }   // 0 so no foco, 1 nunca, 2 sempre (painel aberto)
-int ajustes_ok_segurar(void) { return valor[AJ_OK_SEGURAR] == 1 ? 1 : valor[AJ_OK_SEGURAR] == 2 ? 2 : 0; }   // 0 flutuante, 1 roleta, 2 classico
+int ajustes_ok_segurar(void) { return valor[AJ_OK_SEGURAR] >= 1 && valor[AJ_OK_SEGURAR] <= 3 ? valor[AJ_OK_SEGURAR] : 0; }   // 0 flutuante, 1 roleta, 2 classico, 3 disco
 int ajustes_abas_estilo(void) { return valor[AJ_ABAS_ESTILO]; }
 void ajustes_definir_abas_estilo(int estilo) {
   if (estilo < 0 || estilo >= OPCOES[AJ_ABAS_ESTILO].n) return;
@@ -8588,7 +8588,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_VIDRO_TIPO: return "Fosco (padrão): o fundo aparece bem difuso, com uma borda fina de luz. Transparente: o fundo fica quase nítido, entorta na borda como numa lente e o contorno brilha. Desfocado: só um desfoque liso, sem brilho nem borda. Com a Qualidade do vidro em Desempenho, os três ficam sem desfoque.";
     case AJ_VIDRO_IRIS: return "O anel com as cores da luz passando pelo vidro. No item em foco (padrão): só onde você está. Em todo o vidro: também nos painéis e botões, mais fraco. Desligada: volta o contorno claro de sempre.";
     case AJ_MENU_NOMES: return "O menu lateral mostra só os ícones. Só no item em foco (padrão): o nome aparece ao lado do ícone escolhido. Nunca: nenhum nome. Sempre: o menu abre com todos os nomes, como era antes.";
-    case AJ_OK_SEGURAR: return "O que abre quando você segura OK em um filme ou série. Menu flutuante (padrão): assistir, minha lista, nota, já vi, sortear e categorias. Roleta de categorias: vai direto para a escolha da categoria e o sorteio. Menu clássico: a lista completa do app.";
+    case AJ_OK_SEGURAR: return "O que abre quando você segura OK em um filme ou série. Menu flutuante (padrão): assistir, minha lista, nota, já vi, sortear e categorias. Menu em disco: as mesmas ações numa roda, com as opções abrindo em volta ao apertar OK. Roleta de categorias: vai direto para a escolha da categoria e o sorteio. Menu clássico: a lista completa do app.";
     case AJ_VIDRO_CONTORNO: return "O contorno das linhas e dos cartões, inclusive o do foco. Desligado, o item em foco é marcado só por um fundo mais claro na cor de destaque.";
     case AJ_NT_EP: return "Qual nota aparece nos cartões de episódio. Como na linha do título segue os interruptores de Notas (IMDb, Trakt, TMDB). Só nesta TV.";
     case AJ_ARTE_TOM: return "Vívido mantém as cores da arte. Claro usa tons pastel da mesma cor, com texto contrastante. Só nesta TV.";

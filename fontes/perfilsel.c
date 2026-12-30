@@ -596,8 +596,15 @@ static float vaoDe(int m, float d) {
 // --- FUNDOS NOVOS (2.0): Filmes, Luz, Projetor (psestilos.h) -----------------
 // Keep the selected background when automatic GPU adaptation changes effects.
 // psestilos already omits decorative light and extra veils on lighter tiers.
+// Sem cartaz nenhum (aparelho novo, catalogo ainda vindo) a parede de filmes
+// seria uma tela preta: ate eles chegarem, vale a luz na cor do perfil.
 static int modoFundo(void) {
-  return ajustes_ps_fundo();
+  int modo = ajustes_ps_fundo();
+  if (modo == PS_FUNDO_FILMES && !muralN) {
+    const ContaPerfil *p = foco >= 0 && foco < perfis_n() ? perfis_item(foco) : NULL;
+    if (!p || p->temPin || psparede_n(p->indice) < 4) modo = PS_FUNDO_LUZ;
+  }
+  return modo;
 }
 
 static const char *muralUrls[PS_MURAL_MAX];
@@ -610,21 +617,49 @@ static void luzesDaSala(void) {
 }
 void gfx_mini_opaca(void);   // gfx.c
 static void salaLiberar(void) { gfx_mini_liberar(&psSala); psSalaModo = -1; }
+float gfx_mini_brilho(void);
+// A PROVA DO FUNDO ASSADO: a mesma cena pintada direto e lida do alvo, em
+// 32 x 18. Se a copia sair apagada nesta GPU, o fundo volta a ser pintado
+// direto na tela, sem a economia, mas nunca some. Uma leitura por sessao.
+static int salaProva, salaTentou;   // 0 por conferir, 1 confere, -1 nao confere
+static void salaCena(int modo, int reduzida) {
+  PSCena cena;
+  montarCena(&cena, reduzida);
+  psestilos_desenhar(&cena, modo, 1.0f);
+  luzesDaSala();
+}
+static void salaConferir(int modo, int reduzida) {
+  GfxMini p = { 0 };
+  float direto, copia;
+  if (salaProva || salaTentou++ % 12 || salaTentou > 600 || !gfx_mini_alvo(&p, 32, 18)) return;
+  gfx_mini_comecar(&p, 0, 0, 32.0f / NV_TELA_W);
+  salaCena(modo, reduzida);
+  direto = gfx_mini_brilho();
+  gfx_mini_terminar();
+  gfx_mini_comecar(&p, 0, 0, 32.0f / NV_TELA_W);
+  gfx_rect((GfxRect){ 0, 0, NV_TELA_W, NV_TELA_H }, psSala.tex, GFX_SNAP, 0, 1, 1, 0, 0, 0, 0, 1);
+  copia = gfx_mini_brilho();
+  gfx_mini_terminar();
+  gfx_mini_liberar(&p);
+  if (direto >= 4.0f) {
+    salaProva = copia >= direto * .5f ? 1 : -1;
+    printf("[perfis] fundo assado: direto %.1f, copia %.1f\n", direto, copia);
+  }
+}
 // 1 = o fundo ja saiu inteiro (com as luzes); 0 = o caminho de sempre.
 static int salaDesenhar(int modo, float alfa, int reduzida) {
   GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
   int passo = psParado < 0.32f ? 3 : 2;
-  if (modo != PS_FUNDO_FILMES && modo != PS_FUNDO_LUZ) { if (psSala.tex) salaLiberar(); return 0; }
+  if (salaProva < 0 || (modo != PS_FUNDO_FILMES && modo != PS_FUNDO_LUZ)) { if (psSala.tex) salaLiberar(); return 0; }
   if (!gfx_mini_alvo(&psSala, (int)(NV_TELA_W * .5f), (int)(NV_TELA_H * .5f))) return 0;
   if (psSalaModo != modo || psSalaPasso++ % (unsigned)passo == 0) {
-    PSCena cena;
-    montarCena(&cena, reduzida);
     gfx_mini_comecar(&psSala, 0, 0, .5f);
-    psestilos_desenhar(&cena, modo, 1.0f);
-    luzesDaSala();
+    salaCena(modo, reduzida);
     gfx_mini_opaca();
     gfx_mini_terminar();
     psSalaModo = modo;
+    salaConferir(modo, reduzida);
+    if (salaProva < 0) { salaLiberar(); return 0; }
   }
   if (alfa < .999f) gfx_cor(tela, 0, 0, 0, 0, 1);
   gfx_rect(tela, psSala.tex, GFX_SNAP, 0, 1, 1, 0, 0, 0, 0, alfa);

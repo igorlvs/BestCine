@@ -4422,8 +4422,42 @@ static const char *BC_FS_RODA = BC_FS_INI
   "  a = max(a, so * (1.0 - cov));\n"
   "  gl_FragColor = vec4(c, a * fim * uC.w);\n"
   "}\n";
+// UM GOMO do menu em disco: arco entre dois raios, cantos redondos, sombra e,
+// aceso, o arco-iris na borda. So a caixa dele e pintada.
+static const char *BC_FS_GOMO = BC_FS_INI
+  "uniform vec4 uB;\n"      // raio de dentro, raio de fora, meia abertura, angulo
+  "uniform vec4 uC;\n"      // canto, arco-iris, giro, alfa
+  "uniform vec4 uV;\n"      // cor
+  "uniform vec2 uO;\n"      // centro do disco em relacao ao meio da caixa
+  "uniform float uE;\n"     // pixels da tela por pixel do layout
+  "void main(){\n"
+  "  vec2 p = vP - uO;\n"
+  "  float ro = length(p), cs = cos(uB.w), sn = sin(uB.w);\n"
+  "  vec2 g = vec2(p.x * cs + p.y * sn, p.y * cs - p.x * sn);\n"
+  "  float th = atan(g.x, -g.y);\n"
+  "  float me = (uB.y - uB.x) * .5;\n"
+  "  vec2 q = vec2(abs(ro - uB.x - me) - me, (abs(th) - uB.z) * ro) + uC.x;\n"
+  "  float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uC.x;\n"
+  "  float cov = 1.0 - smoothstep(-.7, .7, d);\n"
+  "  float y = clamp((ro - uB.x) / (uB.y - uB.x), 0.0, 1.0);\n"
+  "  vec3 c = uV.rgb + vec3(.05) * y;\n"
+  "  float a = max(cov * uV.a, exp(-max(d, 0.0) * .10 / uE) * .20 * (1.0 - cov));\n"
+  "  c = mix(vec3(0.0), c, cov);\n"
+  "  if (abs(uC.y) > .004) {\n"
+  "    float x = fract(atan((y - .5) * 1.4, th / uB.z) * 0.15915494 * 2.0 + uC.z);\n"
+  "    float luz = uC.y < 0.0 ? .8 : smoothstep(0.0, .16, x) * (1.0 - smoothstep(.84, 1.0, x));\n"
+  "    float anel = cov * smoothstep(-6.0 * uE, -1.0 * uE, d);\n"
+  "    float halo = (1.0 - cov) * exp(-max(d, 0.0) * .17 / uE) * .75;\n"
+  "    float br = abs(uC.y) * (anel * mix(.35, 1.0, luz) + halo * luz);\n"
+  "    vec3 ir = mix(pal(x), vec3(1.0), uC.y < 0.0 ? 1.0 : .18);\n"
+  "    c = mix(c, ir, clamp(br / max(a, br + .001), 0.0, 1.0));\n"
+  "    a = max(a, br);\n"
+  "  }\n"
+  "  gl_FragColor = vec4(c, clamp(a, 0.0, 1.0) * uC.w);\n"
+  "}\n";
 typedef struct { GLuint p; int falhou; GLint r, s, tela, b, c, v, o, tex; } BcProg;
-static BcProg bcIris, bcRoda;
+static BcProg bcIris, bcRoda, bcGomo;
+static GLint bcGomoE;
 static int bcProgMontar(BcProg *g, const char *fs) {
   GLint ok = 0;
   if (g->p) return 1;
@@ -4491,7 +4525,8 @@ void bc_iris(GfxRect r, float raio, float esp, float forca, float a) {
 void bcEfeitosEncerrar(void) {
   if (bcIris.p) glDeleteProgram(bcIris.p);
   if (bcRoda.p) glDeleteProgram(bcRoda.p);
-  memset(&bcIris, 0, sizeof bcIris); memset(&bcRoda, 0, sizeof bcRoda);
+  if (bcGomo.p) glDeleteProgram(bcGomo.p);
+  memset(&bcIris, 0, sizeof bcIris); memset(&bcRoda, 0, sizeof bcRoda); memset(&bcGomo, 0, sizeof bcGomo);
 }
 // 1 quando o foco ficou com a borda arco-iris; 0 = quem chama desenha a dele.
 int bc_iris_foco(GfxRect r, float raio, float esp, float a) {
@@ -4532,6 +4567,38 @@ void bc_roda(float cx, float cy, float r0, float r1, float passo, float giro, fl
   glUniform1i(bcRoda.tex, 0);
   if (fonte) { glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, fonte); texAtual = fonte; }
   bcFaixa(&bcRoda, 0, 0, 1, 1);
+}
+int bc_gomo_vale(void) { return bcProgMontar(&bcGomo, BC_FS_GOMO); }
+// `ang` = 0 no alto, crescendo no sentido do relogio; `meia` = meia abertura.
+void bc_gomo(float cx, float cy, float r0, float r1, float ang, float meia, float canto, const float cor[4], float iris, float a) {
+  float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f, m = fabsf(iris) > .004f ? 34.0f : 24.0f, e;
+  GfxRect q;
+  int i;
+  if (a <= .004f || r1 - r0 < 1.0f || meia < .004f || !bcProgMontar(&bcGomo, BC_FS_GOMO)) return;
+  // A caixa: as pontas e o meio dos dois arcos, com folga para o halo.
+  for (i = 0; i <= 8; i++) {
+    float t = ang + meia * (i * .25f - 1.0f), s = sinf(t), c = -cosf(t), k;
+    for (k = r0; ; k = r1) {
+      float x = cx + s * k, y = cy + c * k;
+      x0 = fminf(x0, x); x1 = fmaxf(x1, x); y0 = fminf(y0, y); y1 = fmaxf(y1, y);
+      if (k == r1) break;
+    }
+  }
+  m += r1 * (1.0f - cosf(meia * .125f));
+  q = (GfxRect){ x0 - m, y0 - m, x1 - x0 + 2.0f * m, y1 - y0 + 2.0f * m };
+  { float mx = q.x + q.w * .5f, my = q.y + q.h * .5f;
+    e = bcLevar(&q);
+    if (q.x >= uTelaW || q.y >= uTelaH || q.x + q.w <= 0.0f || q.y + q.h <= 0.0f) return;
+    bcUsar(&bcGomo, q);
+    if (!bcGomoE) bcGomoE = glGetUniformLocation(bcGomo.p, "uE") + 1;
+    glUniform1f(bcGomoE - 1, e);
+    glUniform2f(bcGomo.o, (cx - mx) * e, (cy - my) * e); }
+  while (ang > 3.1415927f) ang -= 6.2831853f;
+  while (ang < -3.1415927f) ang += 6.2831853f;
+  glUniform4f(bcGomo.b, r0 * e, r1 * e, meia, ang);
+  glUniform4f(bcGomo.c, canto * e, iris, ajustes_animacoes_reduzidas() ? .12f : (float)(SDL_GetTicks() % 14000u) / 14000.0f, a * gfx_opacidade_grupo);
+  glUniform4f(bcGomo.v, cor[0], cor[1], cor[2], cor[3]);
+  bcFaixa(&bcGomo, 0, 0, 1, 1);
 }
 // 78% e o vidro de sempre: o fator escala o alfa do miolo (folha e painel).
 float gfx_vidro_opacidade(void) { return ajustes_vidro_opacidade() / 0.78f; }
@@ -5467,15 +5534,23 @@ void gfx_mini_comecar(GfxMini *m, float x0, float y0, float esc) {
 }
 // O alvo vira um fundo opaco: a saida sem mistura copia o alfa da textura, e
 // qualquer resto abaixo de 1 deixava a janela do sistema aparecer por tras.
+// Com mistura e nao com glClear mascarado: a mascara so de alfa e um caminho
+// raro, e o fundo dos perfis saia preto na GPU do Fire TV Stick 4K.
 void gfx_mini_opaca(void) {
-  GLfloat c[4];
   if (!miniAtiva) return;
-  glGetFloatv(GL_COLOR_CLEAR_VALUE, c);
-  glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_TRUE);
-  glClearColor(0, 0, 0, 1);
-  glClear(GL_COLOR_BUFFER_BIT);
-  glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-  glClearColor(c[0], c[1], c[2], c[3]);
+  glBlendFuncSeparate(GL_ZERO, GL_ONE, GL_ONE, GL_ONE);
+  gfx_cor((GfxRect){0, 0, uTelaW, uTelaH}, 0, 0, 0, 0, .99f);
+  glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+}
+// O brilho medio (0..255) do que ja foi pintado na miniatura aberta.
+float gfx_mini_brilho(void) {
+  static unsigned char px[64 * 36 * 4];
+  int i, n = miniPxW * miniPxH;
+  float soma = 0;
+  if (!miniAtiva || n <= 0 || n > 64 * 36) return 0;
+  glReadPixels(0, 0, miniPxW, miniPxH, GL_RGBA, GL_UNSIGNED_BYTE, px);
+  for (i = 0; i < n; i++) soma += px[i * 4] + px[i * 4 + 1] + px[i * 4 + 2];
+  return soma / (3.0f * n);
 }
 void gfx_mini_terminar(void) {
   if (!miniAtiva) return;
