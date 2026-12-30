@@ -49,6 +49,27 @@ O app consulta a [release mais recente deste repositório](https://github.com/ig
 
 Se criar a release à mão, não marque como rascunho nem pré-lançamento. O app não enxerga essas releases.
 
+### TV e celular no mesmo repositório
+
+Cada versão tem a própria tag, o próprio arquivo e o próprio aviso. A publicação de uma não aparece na outra.
+
+| | TV | Celular |
+| --- | --- | --- |
+| Tag | `v1.1.39.1` | `celular-v1.1.39.1` |
+| Arquivo | `BestCine-Prisma-1.1.39.1-android-tv.apk` | `BestCine-Prisma-1.1.39.1-android-celular.apk` |
+| Novidades | `novidades.md` | `novidades-celular.md` |
+| Marca Latest | Sempre | Nunca |
+| O que o app consulta | `releases/latest` | `releases?per_page=100`, só as tags `celular-v` |
+
+- **A marca Latest é da TV.** Todas as TVs instaladas consultam a release com essa marca. Se ela for para o celular, a TV deixa de achar a própria atualização até a marca voltar. O `publicar.yml` já cuida disso. À mão, desmarque "Set as the latest release" ao publicar a do celular.
+- **O celular nunca consulta `releases/latest`**, porque ali está o APK da TV. Ele lista as releases, ignora rascunho e pré-lançamento, fica com as tags que começam com `celular-v`, compara o número depois desse prefixo e só aceita o arquivo que termina em `-android-celular.apk`.
+- **O atualizador do app original de celular precisa de quatro ajustes**, em `features/updater`: apontar para este repositório; tirar a consulta anterior ao servidor do BestCine (`/api/app/releases`), que passa na frente do GitHub e pode oferecer o app original; aplicar o filtro acima em todos os canais; e aceitar versão com quatro números, porque o `VersionUtils` só entende três e trataria a `1.1.39.1` como inválida, sem avisar nada.
+- O `versionCode` do celular também precisa subir a cada release, e a chave de assinatura precisa ser sempre a mesma. Sem isso, o Android recusa a instalação por cima.
+- A tag precisa sair de um commit que já tenha este `publicar.yml`.
+- Os números são independentes: a TV pode estar na 1.1.40.2 e o celular na 1.1.39.5.
+- Uma plataforma nova segue o modelo do celular, com outro prefixo de tag e outro final de arquivo.
+- O GitHub recusa arquivos com mais de 100 MB no repositório.
+
 O aviso aparece sozinho uma vez por versão. As edições até a 1.1.38 ainda consultam o repositório original, então a primeira instalação de uma edição 1.1.39 é manual.
 
 `fontes/formato.c` existe por causa do Android 7: lá, o `snprintf` do sistema para no primeiro acento ou símbolo do molde, e o texto some. O módulo resolve isso para o app inteiro, então não precisa evitar acentos nos moldes.

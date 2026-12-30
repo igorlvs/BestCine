@@ -1,9 +1,13 @@
-# Ao receber uma tag v1.1.39.1, cria a release com o APK de mesmo número.
-# O texto vem de novidades.md. O APK chega pronto e assinado: nada é montado aqui.
+# Ao receber uma tag, cria a release com o APK de mesmo número:
+#   v1.1.39.1           TV       BestCine-Prisma-1.1.39.1-android-tv.apk
+#   celular-v1.1.39.1   celular  BestCine-Prisma-1.1.39.1-android-celular.apk
+# O texto vem de novidades.md ou novidades-celular.md. O APK chega pronto e
+# assinado: nada é montado aqui.
+# A TV consulta a release marcada como Latest, então só a da TV recebe a marca.
 name: Publicar versão
 on:
   push:
-    tags: ['v*']
+    tags: ['v*', 'celular-v*']
 permissions:
   contents: write
 jobs:
@@ -15,7 +19,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          apk="BestCine-Prisma-${GITHUB_REF_NAME#v}-android-tv.apk"
+          versao="${GITHUB_REF_NAME##*v}"
+          case "$GITHUB_REF_NAME" in
+            celular-v*) apk="BestCine-Prisma-$versao-android-celular.apk"
+                        titulo="BestCine Prisma $versao para celular"
+                        notas=novidades-celular.md; marca=--latest=false ;;
+            v*)         apk="BestCine-Prisma-$versao-android-tv.apk"
+                        titulo="BestCine Prisma $versao"
+                        notas=novidades.md; marca=--latest ;;
+          esac
           test -f "$apk"
-          gh release create "$GITHUB_REF_NAME" "$apk" --verify-tag --latest \
-            --title "BestCine Prisma ${GITHUB_REF_NAME#v}" --notes-file novidades.md
+          test -f "$notas"
+          gh release create "$GITHUB_REF_NAME" "$apk" --verify-tag "$marca" \
+            --title "$titulo" --notes-file "$notas"
