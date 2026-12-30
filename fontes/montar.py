@@ -8,7 +8,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization as ser
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-FONTES=('guia.c','home.c','menu.c','perfil.c','perfilsel.c','botoes.c','gfx.c','ajustes.c','agendaui.c','detail.c','reacao.c')
+FONTES=('guia.c','home.c','menu.c','perfil.c','perfilsel.c','botoes.c','gfx.c','ajustes.c','agendaui.c','detail.c','reacao.c','ctxmenu.c','ctxlista.c')
 
 def run(*args):
     subprocess.run(list(map(str,args)),check=True)
@@ -55,7 +55,22 @@ with tempfile.TemporaryDirectory() as temp, zipfile.ZipFile(apk) as z:
             ('Explorar, Guia TV, Agenda e Perfil','Guia TV, Agenda e Perfil'),('Trailer, Explorar e Trocar arte','Trailer e Trocar arte')],
         'ajustes_ux_guia.inc':[('a agenda das séries e o Explorar.','a agenda das séries e o Mosaico.')],
         'ajustes_ux_previa.inc':[('"Início", "Explorar", "Ajustes"','"Início", "Mosaico", "Ajustes"')],
-        'ajustes_ux_secoes.inc':[('"Explorar", AJ_MENU_EXPLORAR','"Mosaico", -1'),('"Buscar", "Explorar"','"Buscar", "Mosaico"')]}
+        'ajustes_ux_secoes.inc':[('"Explorar", AJ_MENU_EXPLORAR','"Mosaico", -1'),('"Buscar", "Explorar"','"Buscar", "Mosaico"'),
+            ('case AJ_MENU_ORDEM_EDITAR: case AJ_INICIO_CONTEUDO:\n      return AJC_HOME_BARRA','case AJ_MENU_ORDEM_EDITAR: case AJ_INICIO_CONTEUDO: case AJ_MENU_NOMES:\n      return AJC_HOME_BARRA'),
+            ('case AJ_MENU_CARTAZ: return AJC_CAR_FOCO','case AJ_MENU_CARTAZ: case AJ_OK_SEGURAR: return AJC_CAR_FOCO'),
+            ('case AJ_VIDRO_QUALIDADE: return AJC_APA_VIDRO','case AJ_VIDRO_QUALIDADE: case AJ_VIDRO_TIPO: case AJ_VIDRO_IRIS: return AJC_APA_VIDRO'),
+            ('  CVID(352, 230, 252, 94, 22);\n  for (i = 0; i < 5; i++) {','  bcAmostras(CR(352, 36, 252, 178), ajArte(AJA_FUNDO, A));\n  ajcFoco(AJ_VIDRO_TIPO, 352, 36, 252, 178, 22);\n  ajcFoco(AJ_VIDRO_IRIS, 352, 36, 252, 178, 22);\n  CVID(352, 230, 252, 94, 22);\n  for (i = 0; i < 5; i++) {'),
+            ('static void ajcApaVidro(int A) {','#include "bc_amostras.inc"\nstatic void ajcApaVidro(int A) {')],
+        # Os quatro ajustes desta edição: tipo de vidro, borda arco-íris, nomes
+        # no menu lateral e o que o OK segurado abre.
+        'ajustes_ux_tela.inc':[('OPC(AJ_MENU_TOPO), OPC(AJ_RAIL_MODERNA),','OPC(AJ_MENU_TOPO), OPC(AJ_MENU_NOMES), OPC(AJ_RAIL_MODERNA),'),
+            ('OPC(AJ_VIDRO), OPC(AJ_VIDRO_CONTORNO),','OPC(AJ_VIDRO), OPC(AJ_VIDRO_TIPO), OPC(AJ_VIDRO_IRIS), OPC(AJ_VIDRO_CONTORNO),'),
+            ('OPC(AJ_BORDA_FOCO), OPC(AJ_MENU_CARTAZ),','OPC(AJ_BORDA_FOCO), OPC(AJ_OK_SEGURAR), OPC(AJ_MENU_CARTAZ),')],
+        'ajustes_ux_cenas.inc':[('case AJ_MENU_ORDEM_EDITAR: case AJ_INICIO_CONTEUDO:\n      o.marca','case AJ_MENU_ORDEM_EDITAR: case AJ_INICIO_CONTEUDO: case AJ_MENU_NOMES:\n      o.marca'),
+            ('static void ajcCenaOpcao(int sec, int op) {','#include "bc_cenas.inc"\nstatic void ajcCenaOpcao(int sec, int op) {\n  if (bcCena(op)) return;')],
+        'ajustes_ux_dados.inc':[('    case AJ_EP_TAMANHO: return "tamanho','    case AJ_VIDRO_TIPO: return "tipo vidro efeito fosco transparente claro desfocado liquid glass frosted clear blur material";\n    case AJ_VIDRO_IRIS: return "borda arco iris rainbow colorida lateral anel foco contorno vidro edge ring";\n    case AJ_MENU_NOMES: return "menu lateral nomes textos icones rotulos sidebar labels icons";\n    case AJ_OK_SEGURAR: return "segurar pressionar ok menu flutuante roleta sortear aleatorio categorias contexto hold long press roulette random";\n    case AJ_EP_TAMANHO: return "tamanho')],
+        'ajustes_ux_interacao.inc':[('case AJ_VIDRO_QUALIDADE: return AJ_VIDRO;','case AJ_VIDRO_QUALIDADE: case AJ_VIDRO_TIPO: case AJ_VIDRO_IRIS: return AJ_VIDRO;\n    case AJ_MENU_NOMES: return AJ_MENU_TOPO;\n    case AJ_MENU_CARTAZ: return AJ_OK_SEGURAR;')],
+        'ajustes_ux_visual.inc':[('    case AJ_INICIO_CONTEUDO: return','    case AJ_MENU_NOMES: return "aj_panel-left";\n    case AJ_VIDRO_TIPO: return "aj_droplet";\n    case AJ_VIDRO_IRIS: return "aj_sparkle";\n    case AJ_OK_SEGURAR: return "aj_mouse-pointer";\n    case AJ_INICIO_CONTEUDO: return')]}
     for f in src.glob('ajustes_ux*.inc'):
         t=f.read_text('utf8')
         for velho,novo in trocas.get(f.name,[]):
@@ -87,7 +102,7 @@ with tempfile.TemporaryDirectory() as temp, zipfile.ZipFile(apk) as z:
         with ThreadPoolExecutor(max(2,(os.cpu_count() or 4)//2)) as fila:
             list(fila.map(lambda fo: run(*clang,'-c','-O2','-fPIC','-fvisibility=default','-fstack-protector-strong',
                 '-DNV_ANDROID','-DNV_TOUCH_UI','-DNV_APK_LITE','-DNDEBUG','-D_FORTIFY_SOURCE=2',
-                '-Wno-unused-result','-I',ajuda,'-I',includes,'-I',includes/'SDL2','-I',src,
+                '-Wno-unused-result','-I',ajuda,'-I',here,'-I',includes,'-I',includes/'SDL2','-I',src,
                 f'-DNV_VERSAO="{base["versao"]}"',here/fo[0],'-o',fo[1]),zip(FONTES,objs)))
         run(*clang,'-shared',*objs,core,sdl,'-lm','-ldl','-llog','-landroid','-lz','-lGLESv2','-lEGL',
             '-Wl,-soname,libmain.so,--no-undefined,--wrap=pthread_create,--wrap=fclose,--wrap=rename',
@@ -97,7 +112,7 @@ with tempfile.TemporaryDirectory() as temp, zipfile.ZipFile(apk) as z:
             new={s.name for s in elf.get_section_by_name('.dynsym').iter_symbols() if s.name.startswith('guia_') and s['st_shndx']!='SHN_UNDEF'}
             assert exports==new, exports^new
             ui={s.name for s in elf.get_section_by_name('.dynsym').iter_symbols() if s['st_shndx']!='SHN_UNDEF'}
-            needed={'home_evento','home_desenhar','menu_evento','perfilsel_desenhar','perfil_desenhar','botao_superficie','gfx_chrome','ajustes_menu_topo','agendaui_desenhar','agendaui_evento','detail_desenhar','detail_evento','reacao_evento','reacao_detalhe_dica'}
+            needed={'home_evento','home_desenhar','menu_evento','perfilsel_desenhar','perfil_desenhar','botao_superficie','gfx_chrome','ajustes_menu_topo','agendaui_desenhar','agendaui_evento','detail_desenhar','detail_evento','reacao_evento','reacao_detalhe_dica','ctx_abrir','ctx_evento','ctx_atualizar','ctx_desenhar','ctxlista_tomar'}
             assert needed<=ui, needed-ui
             assert needed<=imports, needed-imports
             print(abi,'UI',len(ui),'símbolos,',len(ui & imports),'referenciados pelo núcleo')

@@ -1,4 +1,6 @@
 #include "perfilsel.h"
+#include "gfx.h"
+extern int bc_iris_foco(GfxRect r, float raio, float esp, float a);
 #include "login.h"
 #include "idioma.h"
 #include "perfis.h"
@@ -202,6 +204,17 @@ static int psToqueRolar(const PonteiroRolagem *e) {
 #endif
 static Uint32 preparandoDesde;
 static float animFoco[CONTA_PERFIL_MAX];
+static float velFoco[CONTA_PERFIL_MAX];
+// O anel e UM so e viaja de um cartao ao outro, em vez de apagar num e acender
+// no outro: com poucos quadros por segundo o olho segue o caminho.
+static float anelPos = -1.0f, velAnel;
+// O fundo (parede, veus e luzes) assado em meia resolucao: a tela inteira era
+// repintada a cada quadro, 6 ms no celular. Agora sai num quad so, e a parede
+// anda a cada 2 quadros (3 enquanto o foco troca, para a troca ter folga).
+static GfxMini psSala;
+static unsigned psSalaPasso;
+static int psSalaModo = -1, psParede = -1, psParedeSem = 1;
+static float psParado;
 static float animEntrada;        // 0..1: a tela sobe e aparece uma vez so
 static float animPin;            // 0..1: o veu e o teclado do PIN
 // PASSAGEM: escolhido o perfil, os outros cartoes recuam e o dele vai ao
@@ -588,6 +601,35 @@ static int modoFundo(void) {
 }
 
 static const char *muralUrls[PS_MURAL_MAX];
+static void montarCena(PSCena *c, int reduzida);
+static void luzesDaSala(void) {
+  GfxRect fundo = {0,0,NV_TELA_W,NV_TELA_H};
+  if (!ajustes_vidro() || gfx_efeitos_minimos()) return;
+  gfx_luz_canto(fundo,0,.16f*NV_TELA_W,0,1100,.46f,.57f,.87f,.19f);
+  gfx_luz_canto(fundo,0,.86f*NV_TELA_W,NV_TELA_H,1050,.89f,.49f,.41f,.14f);
+}
+void gfx_mini_opaca(void);   // gfx.c
+static void salaLiberar(void) { gfx_mini_liberar(&psSala); psSalaModo = -1; }
+// 1 = o fundo ja saiu inteiro (com as luzes); 0 = o caminho de sempre.
+static int salaDesenhar(int modo, float alfa, int reduzida) {
+  GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
+  int passo = psParado < 0.32f ? 3 : 2;
+  if (modo != PS_FUNDO_FILMES && modo != PS_FUNDO_LUZ) { if (psSala.tex) salaLiberar(); return 0; }
+  if (!gfx_mini_alvo(&psSala, (int)(NV_TELA_W * .5f), (int)(NV_TELA_H * .5f))) return 0;
+  if (psSalaModo != modo || psSalaPasso++ % (unsigned)passo == 0) {
+    PSCena cena;
+    montarCena(&cena, reduzida);
+    gfx_mini_comecar(&psSala, 0, 0, .5f);
+    psestilos_desenhar(&cena, modo, 1.0f);
+    luzesDaSala();
+    gfx_mini_opaca();
+    gfx_mini_terminar();
+    psSalaModo = modo;
+  }
+  if (alfa < .999f) gfx_cor(tela, 0, 0, 0, 0, 1);
+  gfx_rect(tela, psSala.tex, GFX_SNAP, 0, 1, 1, 0, 0, 0, 0, alfa);
+  return 1;
+}
 static void montarCena(PSCena *c, int reduzida) {
   int m = perfis_n(), tot = totalSlots(), i;
   const ContaPerfil *p = m > 0 && foco >= 0 && foco < m ? perfis_item(foco) : NULL;
@@ -595,8 +637,13 @@ static void montarCena(PSCena *c, int reduzida) {
   { float d = diametro(tot), vao = vaoDe(tot, d), larg = (float)tot * d + (float)(tot - 1) * vao;
     c->xFoco = tot > 0 ? (NV_TELA_W - larg) * 0.5f + (float)foco * (d + vao) + d * 0.5f
                        : NV_TELA_W * 0.5f; }
-  c->perfil = p ? p->indice : 0;
-  c->semParede = p ? p->temPin : 1;
+  // A parede do perfil so entra quando o foco assenta: baixar cartazes e
+  // cruzar duas paredes durante a troca e o que a fazia engasgar.
+  if (psParede < 0 || psParado > 0.28f) {
+    psParede = p ? p->indice : 0; psParedeSem = p ? p->temPin : 1;
+  }
+  c->perfil = psParede;
+  c->semParede = psParedeSem;
   for (i = 0; i < muralN && i < PS_MURAL_MAX; i++) muralUrls[i] = muralCapas[i].url;
   c->mural = muralUrls;
   c->muralN = muralN;
@@ -857,6 +904,8 @@ void perfilsel_iniciar(void) {
   // dele em memoria (psparede.h).
   psparede_registrar();
   psestilos_iniciar();
+  anelPos = -1.0f; velAnel = 0.0f; psParede = -1; psParado = 1.0f; salaLiberar();
+  memset(velFoco, 0, sizeof velFoco);
   for (i = 0; i < CONTA_PERFIL_MAX; i++) animFoco[i] = (i == foco) ? 1.0f : 0.0f;
   muralAtualizarAlvosLuz();
   memcpy(muralLuz, muralLuzAlvo, sizeof muralLuz);
@@ -1209,10 +1258,12 @@ void perfilsel_atualizar(float dt, Uint32 agora) {
     animEscolha = reduzida ? alvo : anim_mola2(&velEscolha, animEscolha, alvo, dt, 13.0f); }
   for (i = 0; i < CONTA_PERFIL_MAX; i++) {
     float alvo = (i == foco && pinDe < 0) ? 1.0f : 0.0f;
-    animFoco[i] = anim_mola(animFoco[i], alvo, dt,
-                            alvo > animFoco[i] ? NV_MOLA_FOCO : NV_MOLA_DESFOCO);
-    if (reduzida) animFoco[i] = alvo;
+    animFoco[i] = anim_mola2_reduzida(&velFoco[i], animFoco[i], alvo, dt, 15.0f, reduzida);
   }
+  if (anelPos < 0.0f) { anelPos = (float)foco; velAnel = 0.0f; }
+  anelPos = anim_mola2_reduzida(&velAnel, anelPos, (float)foco, dt, 17.0f, reduzida);
+  { static int focoAnt = -1;
+    if (foco != focoAnt) { focoAnt = foco; psParado = 0.0f; } else psParado += dt; }
 
   if (pinTremor > 0.0f) { pinTremor -= dt; if (pinTremor < 0.0f) pinTremor = 0.0f; }
   { int resultado = atomic_load(&resultadoPin);
@@ -1550,10 +1601,12 @@ void perfilsel_desenhar(Uint32 agora) {
   // sendo a primeira coisa que o olhar encontra e recebe toda a legibilidade.
   // AJ_PS_FUNDO desligado: sem mural. O ajuste existia e nao era lido.
   { int modo = modoFundo();
-    if (modo == PS_FUNDO_FILMES || modo == PS_FUNDO_LUZ || modo == PS_FUNDO_PROJETOR) {
+    if (salaDesenhar(modo, a * (pinDe >= 0 ? 0.30f : 1.0f), reduzida)) {
+    } else if (modo == PS_FUNDO_PROJETOR || modo == PS_FUNDO_FILMES || modo == PS_FUNDO_LUZ) {
       PSCena cena;
       montarCena(&cena, reduzida);
       psestilos_desenhar(&cena, modo, a * (pinDe >= 0 ? 0.30f : 1.0f));
+      luzesDaSala();
     } else {
       float cob = modo == PS_FUNDO_ARTE ? ambDesenhar(a) : 0.0f;
       // "Profile art": where the art does not cover (no art and no avatar, or
@@ -1566,13 +1619,9 @@ void perfilsel_desenhar(Uint32 agora) {
                            a * (1.0f - cob) * (pinDe >= 0 ? 0.30f : 1.0f));
       } else if (modo != PS_FUNDO_LISTRAS && modo != PS_FUNDO_ARTE && cob < 0.999f)
         muralDesenhar(a * (1.0f - cob) * (pinDe >= 0 ? 0.30f : 1.0f), reduzida);
+      luzesDaSala();
     } }
 
-  if (ajustes_vidro() && !gfx_efeitos_minimos()) {
-    GfxRect fundo = {0,0,NV_TELA_W,NV_TELA_H};
-    gfx_luz_canto(fundo,0,.16f*NV_TELA_W,0,1100,.46f,.57f,.87f,.19f);
-    gfx_luz_canto(fundo,0,.86f*NV_TELA_W,NV_TELA_H,1050,.89f,.49f,.41f,.14f);
-  }
   { TxtLinha t = txt_linha(TXT_TITULO1, "Quem está assistindo?", 255, 255, 255, 255);
     TxtLinha sombra = txt_linha(TXT_TITULO1, "Quem está assistindo?", 0, 0, 0, 230);
     txt_desenhar_alpha(sombra, (NV_TELA_W - sombra.w) * 0.5f + 2.0f,
@@ -1625,6 +1674,9 @@ void perfilsel_desenhar(Uint32 agora) {
   }
 #endif
 
+  GfxRect anelRect[CONTA_PERFIL_MAX + 1];
+  float anelRaio[CONTA_PERFIL_MAX + 1], anelA[CONTA_PERFIL_MAX + 1] = {0};
+  int anelN = 0;
   for (i = 0; i < tot; i++) {
     const ContaPerfil *p = i < m ? perfis_item(i) : NULL;
     if (i < m && !p) continue;
@@ -1647,7 +1699,7 @@ void perfilsel_desenhar(Uint32 agora) {
       int vidro = ajustes_vidro() && !gfx_efeitos_minimos();
       static const float cores[][3] = {{.65f,.76f,1},{1,.72f,.66f},{.6f,.95f,.86f},{.87f,.72f,1}};
       const float *tom = cores[i % 4];
-      int fonteNome = d >= 230.0f ? TXT_TITULO3 : TXT_HEADLINE, c = 232 + (int)(23.0f * f);
+      int fonteNome = d >= 230.0f ? TXT_TITULO3 : TXT_HEADLINE, c = 255;   // o foco vai no alfa: a cor mudando criava uma textura nova por quadro
       TxtLinha nome = txt_linha_corta(fonteNome, p ? p->nome : i18n("Novo perfil"), c, c, 255, 255, lado - 30.0f);
 
       // Luz ambiente na cor do perfil, por fora: so acende com o foco.
@@ -1661,8 +1713,7 @@ void perfilsel_desenhar(Uint32 agora) {
         gfx_luz_canto(placa, rad, placa.w, placa.h, placa.w * .82f, .76f, .82f, 1, (.10f + .06f * f) * ae);
       }
       gfx_vidro_aro(placa, rad, 1.5f, .92f, .95f, 1, (.34f + .30f * f) * ae);
-      if (f > .02f && !(meu && focoRemover > 0))
-        gfx_anel_fora(placa, rad, 3.0f * f, NV_ANEL_FOCO * f, .92f, .97f, 1, f * ae);
+      if (i < CONTA_PERFIL_MAX + 1) { anelRect[i] = placa; anelRaio[i] = rad * placa.h; anelA[i] = ae; anelN = i + 1; }
 
       if (p) {
         // So anima o avatar em foco, e nao quando o teclado do PIN esta por cima:
@@ -1672,7 +1723,7 @@ void perfilsel_desenhar(Uint32 agora) {
         { float ny = av.y + av.h - (float)nome.h - 20.0f * k, nx = av.x + (av.w - nome.w) * .5f;
           TxtLinha sombra = txt_linha_corta(fonteNome, p->nome, 0, 0, 0, 210, lado - 30.0f);
           txt_desenhar_alpha(sombra, nx, ny + 2.0f, .55f * ae);
-          txt_desenhar_alpha(nome, nx, ny, ae); }
+          txt_desenhar_alpha(nome, nx, ny, (.90f + .10f * f) * ae); }
       } else {
         float comp = av.w * .26f, esp = fmaxf(5.0f, av.w * .024f);
         gfx_cor(av, rf / av.h, .60f, .72f, .96f, (.10f + .12f * f) * ae);
@@ -1718,6 +1769,24 @@ void perfilsel_desenhar(Uint32 agora) {
     }
   }
 
+  if (anelN && anelPos >= 0.0f && focoRemover <= 0) {
+    float pos = anim_clamp(anelPos, 0, (float)(anelN - 1)), q;
+    int i0 = (int)pos, i1 = i0 + 1 < anelN ? i0 + 1 : i0;
+    float forca = 0;
+    for (i = 0; i < CONTA_PERFIL_MAX; i++) forca += animFoco[i];
+    forca = anim_clamp(forca, 0, 1);
+    q = pos - (float)i0;
+    if (anelA[i0] > 0 && (anelA[i1] > 0 || q < .01f)) {
+      GfxRect p0 = anelRect[i0], p1 = anelRect[i1];
+      GfxRect r = { anim_mistura(p0.x, p1.x, q), anim_mistura(p0.y, p1.y, q),
+                    anim_mistura(p0.w, p1.w, q), anim_mistura(p0.h, p1.h, q) };
+      float raioR = anim_mistura(anelRaio[i0], anelRaio[i1], q), fa = forca * anim_mistura(anelA[i0], anelA[i1], q);
+      GfxRect g = { r.x - 8.0f, r.y - 8.0f, r.w + 16.0f, r.h + 16.0f };
+      if (!bc_iris_foco(g, (raioR + 8.0f) / g.h, 6.0f, fa))
+        gfx_anel_fora(r, raioR / r.h, 3.0f, NV_ANEL_FOCO, .92f, .97f, 1, fa);
+    }
+  }
+
   // SEM ILHA DE DICAS NO RODAPE (dono, 05/10). So o "Preparando o perfil…"
   // continua, porque e estado e nao instrucao.
   if (preparando) {
@@ -1735,6 +1804,7 @@ void perfilsel_desenhar(Uint32 agora) {
 // A Home acabou de abrir por baixo desta tela: a foto escolhida voa ate o
 // quadrado do topo enquanto o veu se dissolve. So desenha, nunca segura tecla.
 void bc_perfil_passagem(Uint32 agora) {
+  if (psSala.tex && concluido) salaLiberar();
   Uint32 idade = SDL_GetTicks() - passUltimo;
   const ContaPerfil *p;
   GfxRect alvo, r;

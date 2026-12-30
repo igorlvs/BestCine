@@ -1,8 +1,9 @@
 // Mosaico • um mural sem fim de filmes e séries. Começa pelo que a Home já
 // publicou e segue pelo catálogo amplo do TMDB, página por página, conforme a
 // pessoa anda para os lados. Cada coluna recebe títulos próprios nas duas
-// direções: nenhum volta, porque nada dá a volta. No alto, a barra escolhe a
-// categoria e o tipo. Reentrar pelo menu sorteia outra sequência.
+// direções: nenhum volta, porque nada dá a volta. O mural ocupa a tela toda:
+// Voltar traz o menu do app e segurar OK abre o menu do título, de onde sai a
+// roleta das categorias (flutuante.inc). Reentrar sorteia outra sequência.
 //
 // O custo por quadro é fixo e pequeno, seja qual for o tamanho do mural: o
 // fundo é uma imagem pronta, cada bolha é um quad só, e a arte é pedida do
@@ -36,9 +37,8 @@ static struct {
   // Luz de fundo tirada da cena do filme em foco.
   int luzA, luzB; float luz, parado;
   int passo; float rumo;
-  // A barra: 0 = foco no mural, 1 = linha do tipo, 2 = linha das categorias.
-  int tema, barra, fTipo, fTema;
-  float abre, vAbre, rol, vRol;
+  int tema; Uint32 desde;   // desde: quando o OK desceu
+  float menu, vista;               // o menu do app por cima, 0..1; há quanto tempo o mural abriu
 } bc;
 static struct { int lido, tipo; } bcGosto;   // tipo: 0 tudo, 1 filmes, 2 séries
 int ajustes_mosaico_desfoque(void);
@@ -138,28 +138,27 @@ static void bcSoltar(void) {
 }
 static GfxMini bcSala; static unsigned bcSalaChave;   // o fundo pronto
 void bc_mosaico(int ativo) {
-  if (!!ativo == bc.ativo) { if(ativo) bc.barra=2; return; }
+  if (!!ativo == bc.ativo) return;
   bcLerGosto();
   bcSoltar();
   memset(&bc,0,sizeof bc);
   memset(bcTabela,0,sizeof bcTabela);
   for(int i=0;i<BC_FONTES;i++) bcPagina[i]=1;
-  bc.ativo=!!ativo; bc.fonte=-1; bc.luzA=bc.luzB=-1; bc.luz=1; bc.tema=-1; bc.barra=2;
+  bc.ativo=!!ativo; bc.fonte=-1; bc.luzA=bc.luzB=-1; bc.luz=1; bc.tema=-1;
   if(!ativo) { gfx_mini_liberar(&bcSala); bcSalaChave=0; gfx_vidro_fundo_passo(-1); }
   bc.sessao=perfis_sessao_geracao();
   bc.semente=bcMistura(SDL_GetTicks()+(++bcSorteio)*2654435761u);
   temAncoraFoco=temItemFoco=temCartaoFoco=0;
 }
 int bc_mosaico_ativo(void) { return bc.ativo; }
-// Outra categoria ou outro tipo: o mural começa de novo, a barra fica.
+// Outra categoria ou outro tipo: o mural começa de novo.
 static void bcFiltrar(int tema,int tipo) {
-  int barra=bc.barra,passo=bc.passo; float abre=bc.abre,vAbre=bc.vAbre,rol=bc.rol,vRol=bc.vRol,tempo=bc.tempo;
+  int passo=bc.passo; float tempo=bc.tempo;
   if(!bcTemaVale(tema,tipo)) tema=-1;
   if(tema==bc.tema && tipo==bcGosto.tipo) return;
   if(tipo!=bcGosto.tipo) { bcGosto.tipo=tipo; bcGuardarGosto(); }
   bc.ativo=0; bc_mosaico(1);
-  bc.tema=tema; bc.barra=barra; bc.passo=passo; bc.fTema=tema+1; bc.fTipo=tipo;
-  bc.abre=abre; bc.vAbre=vAbre; bc.rol=rol; bc.vRol=vRol; bc.tempo=tempo;
+  bc.tema=tema; bc.passo=passo; bc.tempo=tempo;
 }
 
 // --- entrada de títulos ------------------------------------------------------
@@ -352,7 +351,7 @@ static void bcBuscar(float dt) {
 }
 
 // --- foco e ações ------------------------------------------------------------
-static float bcY(int l) { return NV_TELA_H*.49f+(62*bc.abre+(l+bc.subida)*245)*bcEscala(); }
+static float bcY(int l) { return NV_TELA_H*.49f+(l+bc.subida)*245*bcEscala(); }
 static GfxRect bcCirculo(float x,float y,float d) { return (GfxRect){x-d*.5f,y-d*.5f,d,d}; }
 static int bcIndiceCatalogo(const BcFilme *f) {
   // Chamada a cada quadro: a procura só se repete quando o foco ou o catálogo muda.
@@ -370,6 +369,7 @@ static void bcPublicar(GfxRect r,int abrir) {
   const BcFilme *f=bcAtual();
   const CatItem *ci; int i;
   if(!f || bc.sessao!=perfis_sessao_geracao()) return;
+  if(!abrir && (pedidoAbrir || pedidoTocar)) return;   // o pedido já leva o título dele
   ancoraFoco=r; temAncoraFoco=1; temCartaoFoco=0; temItemFoco=0;
   i=bcIndiceCatalogo(f);
   if(i>=0) {
@@ -408,38 +408,22 @@ static void bcMover(int linha,int col) {
   if(ajustes_animacoes_reduzidas()) {bc.subida=bc.deslize=bc.vSubida=bc.vDeslize=0; bc.tamanho=1;}
   bcDistribuir();
 }
+static int flAbrirMosaico(int soltar);
+static void rtAbrir(int tema,int soltar);
+static void bcSegurou(int soltar);
+int ajustes_ok_segurar(void);
 static void bcToque(int col,int l) {
   int t=bcTrilha(l);
   if(!bc.ativo || !bcFilme(t,col)) return;
-  if(bc.barra) { bc.barra=0; return; }
   bc.col=col; bc.linha=t; bc.subida=bc.deslize=bc.vSubida=bc.vDeslize=0; bc.abrindo=0;
-  bcConfirmar();
+  if(ponteiro_ok_longo()) bcSegurou(0); else bcConfirmar();
 }
-// --- a barra -----------------------------------------------------------------
 static const char *const BC_TIPO[] = {"Filmes e séries","Só filmes","Só séries"};
-static void bcBarraFoco(int linha) {
-  bc.barra=linha; bc.ok=0;
-  if(linha==1) bc.fTipo=bcGosto.tipo;
-  if(linha==2) bc.fTema=bc.tema+1;
-}
-static void bcBarraOk(void) {
-  if(bc.barra==1) {
-    if(bc.fTipo<3) bcFiltrar(bc.tema,bc.fTipo);
-    else ajustes_definir_mosaico_desfoque(!ajustes_mosaico_desfoque());
-  } else {
-    // A categoria entrega o mural: o foco desce para ele.
-    bcFiltrar(bc.fTema-1,bcGosto.tipo); bc.barra=0;
-  }
-}
-static void bcBarraAndar(int d) {
-  if(bc.barra==1) { int v=bc.fTipo+d; if(v>=0 && v<=3) bc.fTipo=v; return; }
-  for(int v=bc.fTema+d;v>=0 && v<=BC_NTEMA;v+=d) if(bcTemaVale(v-1,bcGosto.tipo)) { bc.fTema=v; return; }
-}
-static void bcToqueBarra(int linha,int i) {
-  if(!bc.ativo) return;
-  if(!linha) { bcBarraFoco(2); return; }
-  bc.barra=linha; if(linha==1) bc.fTipo=i; else bc.fTema=i;
-  bcBarraOk();
+// Segurar OK: o que abre é escolha da pessoa. O menu clássico é o da Home, que
+// só conhece títulos do catálogo dela; aqui vale o flutuante.
+static void bcSegurou(int soltar) {
+  bc.ok=0;
+  if(ajustes_ok_segurar()==1) rtAbrir(bc.tema,soltar); else flAbrirMosaico(soltar);
 }
 static void bcEvento(const SDL_Event *e) {
   if(e->type!=SDL_KEYDOWN && e->type!=SDL_KEYUP) return;
@@ -449,25 +433,17 @@ static void bcEvento(const SDL_Event *e) {
   SDL_Keycode k=e->key.keysym.sym;
   int ok=k==SDLK_RETURN||k==SDLK_KP_ENTER||k==SDLK_SPACE;
   if(e->type==SDL_KEYUP) {
-    if(ok && bc.ok) { bc.ok=0; if(bc.barra) bcBarraOk(); else bcConfirmar(); }
+    if(ok && bc.ok) { bc.ok=0; if(ponteiro_ok_longo()) bcSegurou(0); else bcConfirmar(); }
     return;
   }
-  if(ok) {if(!e->key.repeat) bc.ok=1; return;}
+  if(ok) {if(!e->key.repeat && !bc.ok) { bc.ok=1; bc.desde=SDL_GetTicks(); } return;}
   bc.ok=0;
-  if(k==SDLK_ESCAPE || k==SDLK_AC_BACK || k==SDLK_BACKSPACE || k==SDLK_DELETE) {
-    if(bc.barra) bc_mosaico(0); else bcBarraFoco(2);
-    return;
-  }
-  if(bc.barra) {
-    if(k==SDLK_UP) { if(bc.barra==2) bcBarraFoco(1); else pedidoMenu=1; }
-    else if(k==SDLK_DOWN) bcBarraFoco(bc.barra==1?2:0);
-    else if(k==SDLK_LEFT || k==SDLK_RIGHT) bcBarraAndar(k==SDLK_LEFT?-1:1);
-    return;
-  }
-  if(k==SDLK_UP && !bc.linha) { bcBarraFoco(2); return; }
+  if(k==SDLK_ESCAPE || k==SDLK_AC_BACK || k==SDLK_BACKSPACE || k==SDLK_DELETE) { pedidoMenu=1; return; }
+  if(k==SDLK_MENU || k==SDLK_APPLICATION) { rtAbrir(bc.tema,0); return; }
   if(k==SDLK_UP || k==SDLK_DOWN) bcMover(k==SDLK_UP?-1:1,0);
   else if(k==SDLK_LEFT || k==SDLK_RIGHT) bcMover(0,k==SDLK_LEFT?-1:1);
 }
+int menu_aberto(void);
 static void bcAtualizar(float dt) {
   int semMov=ajustes_animacoes_reduzidas();
   bcSincronizar();
@@ -483,9 +459,9 @@ static void bcAtualizar(float dt) {
     bc.tamanho=anim_mola(bc.tamanho,1,dt,14);
     bc.entrada=fminf(1,bc.entrada+dt*1.25f);
   }
-  if(semMov) bc.abre=bc.barra?1:0;
-  else bc.abre=anim_mola2(&bc.vAbre,bc.abre,bc.barra?1:0,dt,15);
-  bc.parado+=dt;
+  bc.menu=semMov?menu_aberto():anim_mola(bc.menu,(float)menu_aberto(),dt,12);
+  if(bc.ok && segurar_venceu(SDL_GetTicks(),bc.desde?bc.desde:1,"mosaico")) bcSegurou(1);
+  bc.parado+=dt; bc.vista+=dt;
   bc.limite=fmaxf(0,bc.limite-dt*2.2f);
   if(bc.abrindo>0) { bc.abrindo+=dt; if(bc.abrindo>.4f && !desc_titulo_buscando()) bc.abrindo=0; }
 }
@@ -526,8 +502,9 @@ static void bcArtes(void) {
   }
   tex_pedido_fora(0);
 }
+int bc_iris_foco(GfxRect r, float raio, float esp, float a);
 static void bcBolha(int l,int c) {
-  int sel=!l && !c, foco=sel && !bc.barra, trilha=bcTrilha(l), col=bc.col+c, simples=bcSimples();
+  int sel=!l && !c, foco=sel, trilha=bcTrilha(l), col=bc.col+c, simples=bcSimples();
   BcFilme *f=bcFilme(trilha,col);
   float u=bcEscala(), y=bcY(l), semMov=ajustes_animacoes_reduzidas();
   float dx=(c+((trilha&1)-(bc.linha&1))*.5f+bc.deslize)*BC_VAO*u;
@@ -567,7 +544,7 @@ static void bcBolha(int l,int c) {
     bcPublicar(r,0);
     if(!simples) {
       GfxRect halo=bcCirculo(x,y,470*u);
-      gfx_luz_canto(halo,0,235*u,235*u,235*u,.59f,.79f,1,(.26f+.16f*bc.tamanho)*ent*(1-.6f*bc.abre));
+      gfx_luz_canto(halo,0,235*u,235*u,235*u,.59f,.79f,1,(.26f+.16f*bc.tamanho)*ent);
     }
   }
   if(!tex || f->vida<1) gfx_cor(r,.5f,.12f,.16f,.24f,.92f*a*(1-b*.6f));
@@ -582,7 +559,12 @@ static void bcBolha(int l,int c) {
   if(sel) {
     float af=ent*(foco?1:.35f);
     gfx_anel_fora(r,.5f,2*u,8*u,.035f,.065f,.12f,af);
-    gfx_anel_fora(r,.5f,5*u,5*u,.91f,.97f,1,af);
+    { float seg=bc.ok?anim_clamp((SDL_GetTicks()-bc.desde)/(float)NV_HOLD_MS,0,1):0;
+      GfxRect g=bcCirculo(x,y,d+22*u);
+      if(menu_aberto()) gfx_anel_fora(r,.5f,3*u,4*u,.91f,.97f,1,.5f*af);   // o foco e do menu
+      else if(!bc_iris_foco(g,.5f,7*u,af)) gfx_anel_fora(r,.5f,5*u,5*u,.91f,.97f,1,af);
+      // Segurando: o anel de fora enche até o menu abrir.
+      if(seg>.22f) gfx_arco(bcCirculo(x,y,d+50*u),6*u,-.25f,(seg-.22f)/.78f,.93f,.97f,1,.95f*af); }
     if(bc.abrindo>0) {
       GfxRect g={r.x-22*u,r.y-22*u,r.w+44*u,r.h+44*u};
       gfx_arco(g,5*u,fmodf(bc.abrindo*.9f,1),.28f,.63f,.89f,.85f,1);
@@ -648,69 +630,28 @@ static void bcFundo(GfxRect tela) {
   if(bcSala.tex) gfx_rect(tela,bcSala.tex,GFX_SNAP,0,1,1,0,0,0,0,1);
   else gfx_cor(tela,0,.028f,.041f,.081f,1);
 }
+float bc_vidro_tinta(void);
 static void bcPainel(GfxRect r,float raio,float a) {
   int vidro=ajustes_vidro() && !bcSimples();
   if(vidro) gfx_vidro_material(r,raio,.90f,a);
-  gfx_cor(r,raio,.058f,.081f,.145f,(vidro?.61f:.97f)*a);
+  gfx_cor(r,raio,.058f,.081f,.145f,(vidro?.61f*bc_vidro_tinta():.97f)*a);
   if(vidro) gfx_luz_canto(r,raio,r.w*.25f,0,r.w*.66f,.65f,.77f,.97f,.18f*a);
   gfx_anel(r,raio,1.7f,.84f,.9f,1,.41f*a);
 }
-// Uma pastilha da barra: em foco fica clara, a escolhida guarda um tom.
-static void bcPastilha(GfxRect r,const char *nome,int foco,int escolhida,float a) {
-  if(foco) gfx_cor(r,.5f,.93f,.96f,1,.95f*a);
-  else if(escolhida) { gfx_cor(r,.5f,.55f,.70f,.95f,.30f*a); gfx_anel(r,.5f,1.5f,.84f,.92f,1,.50f*a); }
-  TxtLinha t=foco?txt_linha_corta(TXT_BODY,nome,16,24,42,255,r.w):txt_linha_corta(TXT_BODY,nome,232,238,250,255,r.w);
-  txt_desenhar_alpha(t,r.x+(r.w-t.w)*.5f,r.y+(r.h-t.h)*.5f,(foco||escolhida?1:.80f)*a);
+// Onde a pessoa está, no alto: aparece ao entrar, ao trocar de categoria e
+// enquanto o menu está na tela; no resto do tempo o mural fica limpo.
+static void bcToqueResumo(int a,int b) { (void)a; (void)b; if(bc.ativo) rtAbrir(bc.tema,0); }
+static void bcResumo(void) {
+  float u=bcEscala(), a=fmaxf(anim_clamp(1-(bc.vista-3.2f)*2,0,1),bc.menu)*anim_suave(anim_clamp(bc.entrada*2,0,1));
+  char s[128]; GfxRect r;
+  if(a<=.01f) return;
+  snprintf(s,sizeof s,"%s  ·  %s",bc.tema<0?"Todas as categorias":BC_TEMA[bc.tema].nome,BC_TIPO[bcGosto.tipo]);
+  r.w=txt_largura(TXT_BODY,s)+70*u; r.h=54*u; r.x=(NV_TELA_W-r.w)*.5f; r.y=fmaxf(112*u,104);
+  bcPainel(r,.5f,a);
+  bcTexto(TXT_BODY,s,r.x+r.w*.5f,r.y+r.h*.5f,r.w-40*u,0,a);
+  if(a>.5f) ponteiro_alvo(r.x,r.y,r.w,r.h,NULL,bcToqueResumo,0,0);
 }
-static void bcBarraDesenhar(void) {
-  float w=NV_TELA_W,u=bcEscala(),e=anim_clamp(bc.abre,0,1.06f),ent=anim_suave(anim_clamp(bc.entrada*1.6f,0,1));
-  float cheia=anim_clamp(e*1.8f-.8f,0,1), curta=anim_clamp(1-e*2.2f,0,1);
-  char resumo[128];
-  if(!bc.barra && bc.entrada<=0) ent=1;
-  if(bc.abre>.02f) ent=1;
-  snprintf(resumo,sizeof resumo,"%s   ·   %s",bc.tema<0?"Todas as categorias":BC_TEMA[bc.tema].nome,BC_TIPO[bcGosto.tipo]);
-  float h0=54*u, h1=158*u, w0=txt_largura(TXT_BODY,resumo)+76*u, w1=fminf(w-64*u,1580*u);
-  GfxRect r={0,fmaxf(108*u,104),w0+(w1-w0)*e,h0+(h1-h0)*e};
-  r.x=(w-r.w)*.5f;
-  bcPainel(r,27*u/r.h+(14*u/r.h)*e,ent);
-  if(curta>.01f) {
-    bcTexto(TXT_BODY,resumo,w*.5f,r.y+r.h*.5f,r.w-40*u,0,curta*ent);
-    if(!bc.barra) ponteiro_alvo(r.x,r.y,r.w,r.h,NULL,bcToqueBarra,0,0);
-  }
-  if(cheia<=.01f) return;
-  float ph=56*u, y1=r.y+16*u, y2=r.y+86*u, x, larg[4], soma=0;
-  // Em cima: o tipo, e no canto o desfoque das bordas.
-  const char *nit=ajustes_mosaico_desfoque()?"Desfoque nas bordas: ligado":"Desfoque nas bordas: desligado";
-  for(int i=0;i<4;i++) { larg[i]=txt_largura(TXT_BODY,i<3?BC_TIPO[i]:nit)+56*u; if(i<3) soma+=larg[i]+8*u; }
-  x=r.x+20*u;
-  gfx_cor((GfxRect){x-4*u,y1-4*u,soma,ph+8*u},.5f,.02f,.03f,.06f,.42f*cheia);
-  for(int i=0;i<4;i++) {
-    GfxRect p={i<3?x:r.x+r.w-20*u-larg[3],y1,larg[i],ph};
-    bcPastilha(p,i<3?BC_TIPO[i]:nit,bc.barra==1 && bc.fTipo==i,i<3?bcGosto.tipo==i:ajustes_mosaico_desfoque(),cheia);
-    ponteiro_alvo(p.x,p.y,p.w,p.h,NULL,bcToqueBarra,1,i);
-    x+=larg[i]+8*u;
-  }
-  // Embaixo: as categorias, que correm para o lado e param com a do foco à vista.
-  float jan=r.w-40*u, pos=0, fx=0, fw=0, xs[BC_NTEMA+1], ws[BC_NTEMA+1];
-  for(int i=0;i<=BC_NTEMA;i++) {
-    ws[i]=0;
-    if(!bcTemaVale(i-1,bcGosto.tipo)) continue;
-    xs[i]=pos; ws[i]=txt_largura(TXT_BODY,i?BC_TEMA[i-1].nome:"Tudo")+52*u;
-    if(i==(bc.barra==2?bc.fTema:bc.tema+1)) { fx=pos; fw=ws[i]; }
-    pos+=ws[i]+8*u;
-  }
-  float alvo=anim_clamp(fx+fw*.5f-jan*.5f,0,fmaxf(0,pos-8*u-jan));
-  bc.rol=ajustes_animacoes_reduzidas()?alvo:anim_mola2(&bc.vRol,bc.rol,alvo,1/60.f,15);
-  gfx_recorte(r.x+20*u,y2-4*u,jan,ph+8*u);
-  for(int i=0;i<=BC_NTEMA;i++) {
-    if(ws[i]<=0) continue;
-    GfxRect p={r.x+20*u+xs[i]-bc.rol,y2,ws[i],ph};
-    if(p.x+p.w<r.x || p.x>r.x+r.w) continue;
-    bcPastilha(p,i?BC_TEMA[i-1].nome:"Tudo",bc.barra==2 && bc.fTema==i,bc.tema+1==i,cheia);
-    ponteiro_alvo(p.x,p.y,p.w,p.h,NULL,bcToqueBarra,2,i);
-  }
-  gfx_sem_recorte();
-}
+int bc_sobre_ativo(void);
 static void bcDesenhar(void) {
   bcSincronizar();
   float w=NV_TELA_W,h=NV_TELA_H,u=bcEscala();
@@ -725,8 +666,8 @@ static void bcDesenhar(void) {
   const BcFilme *f=bcAtual();
   if(!f && (bc.secou || bc.erros>=2)) {
     bcTexto(TXT_TITULO3,bc.erros?"O catálogo não respondeu":"Nada nesta categoria",w*.5f,h*.50f,.90f*w,0,1);
-    bcTexto(TXT_BODY,bc.erros?"Tentando de novo em instantes.":"Escolha outra categoria ou outro tipo.",w*.5f,h*.60f,.85f*w,1,1);
-    bcBarraDesenhar();
+    bcTexto(TXT_BODY,bc.erros?"Tentando de novo em instantes.":"Segure OK e escolha outra categoria.",w*.5f,h*.60f,.85f*w,1,1);
+    bcResumo();
     return;
   }
   int a=bcAlcance();
@@ -737,11 +678,15 @@ static void bcDesenhar(void) {
     if(l) { bcBolha(-l,c); if(c) bcBolha(-l,-c); }
   }
   bcBolha(0,0);
-  bcBarraDesenhar();
+  bcResumo();
+  if(bc_sobre_ativo()) return;       // o menu do título já diz o nome dele
   if(!f) { bcTexto(TXT_BODY,"Buscando títulos",w*.5f,h*.90f,.8f*w,1,.9f); return; }
   char info[512]; char ano[96];
   snprintf(ano,sizeof ano,"%s",f->meta);
-  snprintf(info,sizeof info,"%s%s%s%s%s",f->serie?"Série":"Filme",ano[0]?"   ·   ":"",ano,f->genero[0]?"   ·   ":"",f->genero);
+  // O catálogo às vezes repete o tipo no começo do gênero ("Filme · Ação").
+  const char *gen=f->genero, *corte=strstr(gen,"·");
+  if(corte && (!strncmp(gen,"Filme",5) || !strncmp(gen,"Série",strlen("Série")) || !strncmp(gen,"Programa de TV",14))) { gen=corte+strlen("·"); while(*gen==' ') gen++; }
+  snprintf(info,sizeof info,"%s%s%s%s%s",f->serie?"Série":"Filme",ano[0]?"   ·   ":"",ano,gen[0]?"   ·   ":"",gen);
   float medida=fmaxf(txt_largura(TXT_TITULO3,f->titulo),txt_largura(TXT_BODY,info));
   float largura=fminf(w*.9f,anim_clamp(medida+124*u,610*u,1020*u)), alt=fmaxf(130*u,112);
   float cy=fminf(h-alt*.5f-42*u,h*.49f+404*u), ta=anim_clamp(bc.tamanho*1.15f,0,1)*anim_suave(bc.entrada);
@@ -754,14 +699,12 @@ static void bcDesenhar(void) {
     bcTexto(TXT_BODY,bc.abrindo>0?"Abrindo":bc.limite>.01f && !bcAcabou()?"Buscando mais títulos":info,
             w*.5f,cy+alt*.21f+(1-ta)*5*u,largura-96*u,1,ta);
   }
-  if(w>1550*u && h>=800) {
-    for(int lado=-1;lado<=1;lado+=2) {
-      float cx=w*.5f+lado*(w*.5f-234*u);
-      GfxRect tecla={cx-146*u,cy-32*u,292*u,64*u};
-      if(vidro) gfx_vidro_material(tecla,.5f,.85f,pa);
-      gfx_cor(tecla,.5f,.044f,.064f,.115f,(vidro?.57f:.93f)*pa);
-      gfx_anel(tecla,.5f,1.4f,.82f,.89f,1,.32f*pa);
-      bcTexto(TXT_BODY,lado<0?(bc.barra?"OK   Escolher":"OK   Ver detalhes"):bc.barra?"Voltar   Início":"Voltar   Categorias",cx,cy,252*u,0,pa);
-    }
+  // As duas dicas saem sozinhas: o mural é que manda na tela.
+  float da=pa*anim_clamp(1-(bc.vista-9)*1.2f,0,1);
+  if(w>1550*u && h>=800 && da>.01f) for(int lado=-1;lado<=1;lado+=2) {
+    float cx=w*.5f+lado*(w*.5f-250*u);
+    GfxRect tecla={cx-172*u,cy-32*u,344*u,64*u};
+    bcPainel(tecla,.5f,da);
+    bcTexto(TXT_BODY,lado<0?"Segure OK · Mais opções":"Voltar · Menu",cx,cy,300*u,0,da);
   }
 }

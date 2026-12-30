@@ -761,10 +761,17 @@ typedef enum {
   // ou outra tela do menu (INICIO_DESTINO). Fora da Home, a barra ganha o item
   // "Filmes e series" e perde o da tela escolhida. LOCAL, append-only.
   AJ_INICIO_CONTEUDO,
+  // BestCine Vidro: material, borda arco-iris, nomes do menu lateral e o que o OK
+  // segurado abre. LOCAIS, append-only.
+  AJ_VIDRO_TIPO, AJ_VIDRO_IRIS, AJ_MENU_NOMES, AJ_OK_SEGURAR,
   AJ_N
 } OpcaoId;
 static const char *V_BC_DNS[] = { "Cloudflare (1.1.1.1)", "Google (8.8.8.8)", "DNS do sistema" };
 static const char *V_INICIO_CONTEUDO[] = { "Filmes e séries", "Guia TV", "Mosaico", "Biblioteca", "Agenda" };
+static const char *V_VIDRO_TIPO[] = { "Fosco", "Transparente", "Desfocado" };
+static const char *V_VIDRO_IRIS[] = { "No item em foco", "Em todo o vidro", "Desligada" };
+static const char *V_MENU_NOMES[] = { "Só no item em foco", "Nunca", "Sempre" };
+static const char *V_OK_SEGURAR[] = { "Menu flutuante", "Roleta de categorias", "Menu clássico" };
 static const char *V_BC_STR_TIPO[] = { "Filmes e Séries", "Só Filmes", "Só Séries" };
 static const char *V_PERFIL_IDADE[] = { "Desligado (18+)", "Livre (L)", "Até 10 anos", "Até 12 anos", "Até 14 anos", "Até 16 anos" };
 _Static_assert(DEBRID_RD == 0 && DEBRID_TB == 1 && DEBRID_PM == 2 && DEBRID_AD == 3,
@@ -1930,6 +1937,10 @@ static const Opcao OPCOES[AJ_N] = {
   ACAO("Ordem das categorias da TV ao vivo"),
   ESC("Favoritos primeiro em Todos", V_LIGA, 2),                   // local: tvAoVivoFavTodosLocal
   ESC("Conteúdo do Início", V_INICIO_CONTEUDO, 5),                 // local: inicioConteudoLocal
+  ESC("Tipo de vidro", V_VIDRO_TIPO, 3),                           // local: vidroTipoLocal
+  ESC("Borda arco-íris", V_VIDRO_IRIS, 3),                         // local: vidroIrisLocal
+  ESC("Nomes no menu lateral", V_MENU_NOMES, 3),                   // local: menuNomesLocal
+  ESC("Ao segurar OK", V_OK_SEGURAR, 3),                           // local: okSegurarLocal
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2288,6 +2299,7 @@ static const char *CHAVE[] = {
   "tvAoVivoOrdemLocal", "-tvAoVivoOrdemEditar",
   "tvAoVivoFavTodosLocal",
   "inicioConteudoLocal",
+  "vidroTipoLocal", "vidroIrisLocal", "menuNomesLocal", "okSegurarLocal",
 };
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
@@ -2910,6 +2922,8 @@ static void desenhaFolhaHeroCat(void);
 static char seekrChave[96];
 static int lig(int op) {
   if (op == AJ_FALHA_PROVEDORES || op == AJ_FALHA_ADDONS) return ajFalhaValor(op) == 0;
+  // "Automatico" conta como ligado enquanto o vidro estiver mesmo na tela.
+  if (op == AJ_VIDRO && valor[op] == 2) return !gpun_efeito_ativo(4);
   return valor[op] == 0 && (op != AJ_SEEKR_LIGADO || seekrChave[0]);
 }
 // #311: "Buscar no Cinemeta" so governa a BUSCA (o add-on Cinemeta e a reserva
@@ -3668,6 +3682,10 @@ int ajustes_rail_moderna(void)        { return lig(AJ_RAIL_MODERNA); }
 int ajustes_menu_topo(void) {
   return valor[AJ_MENU_TOPO] == 1 && ajustes_home_layout() != HOME_LAYOUT_DINAMICA && !ajRetrato();
 }
+int ajustes_vidro_tipo(void) { return valor[AJ_VIDRO_TIPO] == 1 ? 1 : valor[AJ_VIDRO_TIPO] == 2 ? 2 : 0; }   // 0 fosco, 1 transparente, 2 desfocado
+int ajustes_vidro_iris(void) { return valor[AJ_VIDRO_IRIS] == 1 ? 1 : valor[AJ_VIDRO_IRIS] == 2 ? 2 : 0; }   // 0 foco, 1 todo o vidro, 2 desligada
+int ajustes_menu_nomes(void) { return valor[AJ_MENU_NOMES] == 1 ? 1 : valor[AJ_MENU_NOMES] == 2 ? 2 : 0; }   // 0 so no foco, 1 nunca, 2 sempre (painel aberto)
+int ajustes_ok_segurar(void) { return valor[AJ_OK_SEGURAR] == 1 ? 1 : valor[AJ_OK_SEGURAR] == 2 ? 2 : 0; }   // 0 flutuante, 1 roleta, 2 classico
 int ajustes_abas_estilo(void) { return valor[AJ_ABAS_ESTILO]; }
 void ajustes_definir_abas_estilo(int estilo) {
   if (estilo < 0 || estilo >= OPCOES[AJ_ABAS_ESTILO].n) return;
@@ -4269,7 +4287,7 @@ float ajustes_rail_largura_fixa(void) {
   // Layout Dinamica: a barra e a pilula da Apple TV (menu.c), sem rail fixa.
   if (ajustes_home_layout() == HOME_LAYOUT_DINAMICA) return 0.0f;
   if (ajustes_rail_recolhida() || ajustes_menu_topo()) return 0.0f;
-  borda = ajustes_home_layout() == HOME_LAYOUT_PADRAO ? NV_MENU_RAIL_BORDA_PADRAO
+  borda = ajustes_home_layout() == HOME_LAYOUT_PADRAO && ajustes_menu_nomes() == 2 ? NV_MENU_RAIL_BORDA_PADRAO
                                                       : NV_MENU_RAIL_BORDA_MODERNA;
   // The menu grows with the text scale (menuEscala, menu.c): real-space callers
   // (diagnostico, social) get that real width; a layer that already carries
@@ -6628,6 +6646,7 @@ static int somenteDesteAparelho(int op) {
     case AJ_ABERTURA_FUNDO: /* #508: idem */
     case AJ_ABERTURA_ESTILO: /* idem */
     case AJ_MENU_CARTAZ:    /* title menu presentation belongs to this TV */
+    case AJ_VIDRO_TIPO: case AJ_VIDRO_IRIS: case AJ_MENU_NOMES: case AJ_OK_SEGURAR: /* BestCine Vidro: o web nao tem */
     case AJ_FUNDO_DIN:     /* #205: o fundo da Dinamica e escolha desta TV */
     case AJ_FUNDO_DIN_COR: /* idem */
     case AJ_EP_TAMANHO:    /* idem */
@@ -7947,7 +7966,9 @@ static int inativa(int op) {
     case AJ_AMPLIAR_UI: return !gpun_upscale_suportado() || !ampliarUiVale();
     case AJ_AMPLIACAO_ALGO: case AJ_AMPLIACAO_NITIDEZ:
       return !ampliarUiVale() || !ajustes_ampliar_app() || !gpun_ampliacao_ativa();
-    case AJ_VIDRO_CONTORNO: case AJ_VIDRO_OPAC: case AJ_VIDRO_FOSCO: case AJ_VIDRO_QUALIDADE: return !lig(AJ_VIDRO);
+    case AJ_VIDRO_CONTORNO: case AJ_VIDRO_OPAC: case AJ_VIDRO_FOSCO: case AJ_VIDRO_QUALIDADE: case AJ_VIDRO_TIPO: case AJ_VIDRO_IRIS: return !lig(AJ_VIDRO);
+    case AJ_MENU_NOMES: return ajustes_menu_topo() || ajustes_home_layout() == HOME_LAYOUT_DINAMICA;
+    case AJ_MENU_CARTAZ: return valor[AJ_OK_SEGURAR] != 2;
     case AJ_RAIL:         return ajustes_rail_moderna();
     case AJ_MENU_TOPO:    return ajustes_home_layout() == HOME_LAYOUT_DINAMICA;
     case AJ_RAIL_BLUR:    return !ajustes_rail_moderna();
@@ -8187,6 +8208,9 @@ static const char *ajudaOpcaoBase(int op) {
       return "Sem ampliação ativa nesta sessão. Escolha 720p ou 1080p abaixo da saída da TV e reinicie o app. O vídeo não muda.";
     }
     if (op == AJ_VIDRO_CONTORNO) return "Ative a interface de vidro para ajustar o contorno.";
+    if (op == AJ_MENU_NOMES) return "Só vale com o menu na lateral. Mude em Posição do menu.";
+    if (op == AJ_MENU_CARTAZ) return "Só vale com o Menu clássico em Ao segurar OK.";
+    if (op == AJ_VIDRO_TIPO || op == AJ_VIDRO_IRIS) return "Ative a interface de vidro para escolher o efeito.";
     if (op == AJ_VIDRO_OPAC || op == AJ_VIDRO_FOSCO || op == AJ_VIDRO_QUALIDADE) return "Ative a interface de vidro para ajustar o vidro.";
     if (op == AJ_RAIL) return "Desative a barra lateral moderna para escolher entre recolhida e fixa.";
     if (op == AJ_MENU_TOPO) return "No layout Dinâmica o menu já fica no alto da tela.";
@@ -8561,6 +8585,10 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_VIDRO: return "Painéis, botões e menus viram ilhas translúcidas que deixam a arte aparecer. Desligado, as mesmas ilhas ficam opacas. Só muda o visual; nada muda de lugar.";
     case AJ_PROVEDORES_ESCOPO: return "Compartilhada usa as mesmas contas de provedores neste aparelho. Separada guarda uma cópia para este perfil. Trocar de opção mantém as duas configurações.";
     case AJ_ADDONS_PRINCIPAL: return "Os outros perfis desta conta usam os addons do perfil principal. Desligado, cada perfil usa os seus — a não ser que a conta já diga para usar os do principal.";
+    case AJ_VIDRO_TIPO: return "Fosco (padrão): o fundo aparece bem difuso, com uma borda fina de luz. Transparente: o fundo fica quase nítido, entorta na borda como numa lente e o contorno brilha. Desfocado: só um desfoque liso, sem brilho nem borda. Com a Qualidade do vidro em Desempenho, os três ficam sem desfoque.";
+    case AJ_VIDRO_IRIS: return "O anel com as cores da luz passando pelo vidro. No item em foco (padrão): só onde você está. Em todo o vidro: também nos painéis e botões, mais fraco. Desligada: volta o contorno claro de sempre.";
+    case AJ_MENU_NOMES: return "O menu lateral mostra só os ícones. Só no item em foco (padrão): o nome aparece ao lado do ícone escolhido. Nunca: nenhum nome. Sempre: o menu abre com todos os nomes, como era antes.";
+    case AJ_OK_SEGURAR: return "O que abre quando você segura OK em um filme ou série. Menu flutuante (padrão): assistir, minha lista, nota, já vi, sortear e categorias. Roleta de categorias: vai direto para a escolha da categoria e o sorteio. Menu clássico: a lista completa do app.";
     case AJ_VIDRO_CONTORNO: return "O contorno das linhas e dos cartões, inclusive o do foco. Desligado, o item em foco é marcado só por um fundo mais claro na cor de destaque.";
     case AJ_NT_EP: return "Qual nota aparece nos cartões de episódio. Como na linha do título segue os interruptores de Notas (IMDb, Trakt, TMDB). Só nesta TV.";
     case AJ_ARTE_TOM: return "Vívido mantém as cores da arte. Claro usa tons pastel da mesma cor, com texto contrastante. Só nesta TV.";
@@ -8768,7 +8796,7 @@ static const char *ajudaOpcao(int op) {
   }
   if (gpun_efeitos_automaticos() &&
       (op == AJ_VIDRO || op == AJ_VIDRO_CONTORNO || op == AJ_FOCO_ACENTO || op == AJ_VIDRO_OPAC ||
-       op == AJ_VIDRO_FOSCO || op == AJ_VIDRO_QUALIDADE || (op >= AJ_PROF && op <= AJ_PROF_TRAILERS))) {
+       op == AJ_VIDRO_FOSCO || op == AJ_VIDRO_QUALIDADE || op == AJ_VIDRO_TIPO || op == AJ_VIDRO_IRIS || (op >= AJ_PROF && op <= AJ_PROF_TRAILERS))) {
     const char *aviso = gpun_nivel() >= 2
       ? "Efeitos visuais está em mínimos nesta TV; a opção tem pouco efeito. Ajuste em Esta TV › Efeitos visuais."
       : "Efeitos visuais está em leves nesta TV; a opção tem pouco efeito. Ajuste em Esta TV › Efeitos visuais.";
@@ -11501,7 +11529,7 @@ static AjPreview familiaPreviaOpcao(int op) {
     case AJ_ESPACO_FILEIRAS: case AJ_ESPACO_TITULOS:
     case AJ_HERO_TRAILER_SOM: case AJ_HERO_TRAILER_ESPERA: case AJ_HERO_TRANSICAO: case AJ_LOGO_TRAILER:
     case AJ_ADDON_FUNDO: case AJ_ADDON_LOGO:
-    case AJ_FIL_ORDEM: case AJ_RAIL: case AJ_RAIL_MODERNA: case AJ_MENU_TOPO: case AJ_ABAS_ESTILO:
+    case AJ_FIL_ORDEM: case AJ_RAIL: case AJ_RAIL_MODERNA: case AJ_MENU_TOPO: case AJ_MENU_NOMES: case AJ_ABAS_ESTILO:
     case AJ_RAIL_BLUR: case AJ_MIC_BUSCA: case AJ_HERO: case AJ_HERO_CATALOGOS: case AJ_HERO_GENERO:
     case AJ_HERO_SINOPSE: case AJ_HERO_NOTAS: case AJ_HERO_ANO: case AJ_HERO_DURACAO:
     case AJ_PS_FUNDO: case AJ_PS_CONTINUAR: case AJ_DESCOBRIR: case AJ_ROTULOS:
@@ -11528,7 +11556,7 @@ static AjPreview familiaPreviaOpcao(int op) {
     case AJ_TRAILER_AUDIO:
       return AJPV_DETALHE;
     case AJ_EXPANDIR: case AJ_EXPANDIR_ATRASO: case AJ_NAV_RAPIDA:
-    case AJ_BORDA_FOCO:
+    case AJ_BORDA_FOCO: case AJ_OK_SEGURAR:
       return AJPV_FOCO;
     case AJ_PROF: case AJ_PROF_BORDA: case AJ_PROF_BRILHO:
     case AJ_PROF_COBERTURA: case AJ_PROF_POSTERS: case AJ_PROF_CW:
@@ -11537,7 +11565,7 @@ static AjPreview familiaPreviaOpcao(int op) {
     case AJ_LARGURA_DP: case AJ_RAIO_DP:
       return AJPV_CARTAZ;
     case AJ_IDIOMA: case AJ_ANIM: case AJ_TEMA: case AJ_ARTE_TOM:
-    case AJ_COR_LOGO: case AJ_FONTE_UI: case AJ_VIDRO: case AJ_VIDRO_CONTORNO: case AJ_FOCO_ACENTO:
+    case AJ_COR_LOGO: case AJ_FONTE_UI: case AJ_VIDRO: case AJ_VIDRO_CONTORNO: case AJ_FOCO_ACENTO: case AJ_VIDRO_TIPO: case AJ_VIDRO_IRIS:
     case AJ_RELOGIO: case AJ_RELOGIO_POS: case AJ_SAIDA_PLAYER: case AJ_RELOGIO_12H:
     case AJ_TAMANHO_UI: case AJ_ESCALA_TEXTO: case AJ_DET_ESPACO: case AJ_TAMANHO_AJUSTES: case AJ_LAYOUT_AJUSTES: case AJ_INTERFACE_MODO: case AJ_TECLADO_ANDROID: case AJ_FUNDO: case AJ_VIDRO_OPAC: case AJ_VIDRO_FOSCO: case AJ_VIDRO_QUALIDADE:
     case AJ_AVANCADAS: case AJ_LOGO_APP: case AJ_ABERTURA:

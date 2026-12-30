@@ -410,3 +410,7 @@
   0, /* "Ordem das categorias da TV ao vivo": acao */
   1, /* favoritos primeiro em Todos (TV ao vivo): Desligado (V_LIGA 1) */
   0, /* conteudo do Inicio: Filmes e series (a Home) */
+  0, /* tipo de vidro: Fosco */
+  0, /* borda arco-iris: no item em foco */
+  0, /* nomes no menu lateral: so no foco */
+  0, /* ao segurar OK: menu flutuante */

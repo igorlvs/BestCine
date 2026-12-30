@@ -1936,7 +1936,9 @@ static GfxMini warmAlvo;
 static void desfEncerrar(void);
 static void iconesEncerrar(void);
 static void vidLiberar(void);
+void bcEfeitosEncerrar(void);
 void gfx_encerrar(void) {
+  bcEfeitosEncerrar();
   gfx_mini_liberar(&warmAlvo);
   iconesEncerrar();
   desfEncerrar();
@@ -3576,7 +3578,12 @@ static GLint vidLocR, vidLocT, vidLocO;
 static int vidW, vidH, vidFalhou;
 // Blur budget: the half-res target never exceeds 960x540 (the 1080p chain), so
 // a 4K screen pays the 1080p fill and blurs the same in layout units.
-static int vidBw, vidBh;
+static int vidBw, vidBh, vidTipoFeito;
+// BestCine: 0 fosco, 1 transparente, 2 desfocado (Ajustes > Tipo de vidro).
+int ajustes_vidro_tipo(void);
+int ajustes_vidro_iris(void);
+// O transparente le o fundo em metade da tela, numa passada so; os outros, em um quarto.
+static int vidLado(int v) { return vidTipoFeito == 1 ? v : v / 2; }
 void gfx_vidro_fosco_bloquear(void) { foscoBloq = 1; }
 // A full-screen veil was just drawn over the glasses so far: they are now plain
 // backdrop, so a modal island over them frosts instead of going flat.
@@ -3731,8 +3738,9 @@ static int vidPreparar(void) {
   GLuint vs, fs;
   GLint ok = 0;
   if (vidFalhou) return 0;
-  if (vidW == telaW && vidH == telaH && vidH2) return 1;
+  if (vidW == telaW && vidH == telaH && vidH2 && vidTipoFeito == ajustes_vidro_tipo()) return 1;
   if (vidW) vidLiberar();
+  vidTipoFeito = ajustes_vidro_tipo();
   ant = fboLigado();
   glActiveTexture(GL_TEXTURE0);
   if (!vidProg) {
@@ -3833,7 +3841,11 @@ static int vidCapturar(const float reg[][4], int n, GLuint dst, GLuint dstFbo, G
   // Down to 1/4 of the 1080p chain as box filters: four bilinear taps at +-o
   // texels average a 2o+2 square. Uncapped, the old 2x2 to 1/2 then 2x2 to
   // 1/4 is one 4x4 box (one pass); capped (4K) a 4x4 box to 960x540 first.
-  if (telaW > 2 * vidBw) {
+  if (vidTipoFeito == 1) {
+    float o = (float)telaW / vidBw * 0.5f - 1.0f;
+    if (o < 0.0f) o = 0.0f;
+    vidPassada(source ? source : vidGrab, dstFbo, vidBw, vidBh, uv, k, o / telaW, o / telaH);
+  } else if (telaW > 2 * vidBw) {
     float o = (float)telaW / vidBw * 0.5f - 1.0f;
     vidPassada(source ? source : vidGrab, vidH2Fbo, vidBw, vidBh, uv, k, o / telaW, o / telaH);
     vidPassada(vidH2, vidQaFbo, qw, qh, uv, k, 0.0f, 0.0f);
@@ -3841,7 +3853,12 @@ static int vidCapturar(const float reg[][4], int n, GLuint dst, GLuint dstFbo, G
     float o = (float)telaW / qw * 0.5f - 1.0f;
     vidPassada(source ? source : vidGrab, vidQaFbo, qw, qh, uv, k, o / telaW, o / telaH);
   }
-  if (efeitosLeves) {
+  if (vidTipoFeito == 1) {
+    // Transparente: o fundo quase nitido; quem trabalha e a lente da borda.
+  } else if (vidTipoFeito == 2 && !efeitosLeves) {
+    vidPassada(vidQa, vidQbFbo, qw, qh, uv, k, 0.9f / qw, 0.9f / qh);
+    vidPassada(vidQb, dstFbo, qw, qh, uv, k, 2.1f / qw, 2.1f / qh);
+  } else if (efeitosLeves) {
     // One Kawase instead of two; sqrt(.35^2 + .75^2) keeps the blur spread.
     // Glass stays frosted at native UI resolution; level 2 keeps its old rule.
     vidPassada(vidQa, dstFbo, qw, qh, uv, k, 0.828f / qw, 0.828f / qh);
@@ -3898,7 +3915,7 @@ static void vidroFundoFechar(void) {
     fundoValido = 0;
     if (!vidFundo) {
       GLint ant = fboLigado();
-      int ok = vidAlvo(&vidFundo, &vidFundoFbo, vidBw / 2, vidBh / 2);
+      int ok = vidAlvo(&vidFundo, &vidFundoFbo, vidLado(vidBw), vidLado(vidBh));
       glBindTexture(GL_TEXTURE_2D, 0);
       glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)ant);
       gfx_tex_esquecer(0);
@@ -3947,14 +3964,17 @@ static GLuint vidroFonte(GfxRect r) {
     // A new region misses for one frame and takes the slot path below.
     if (fundoFim == 1 && !fundoDepois && vidroRegContem(fundoReg, fundoNReg, lido)) return vidFundo;
   }
-  if (!vidH2 || vidW != telaW || vidH != telaH) { if (!vidPreparar()) return 0; }
+  if (!vidH2 || vidW != telaW || vidH != telaH || vidTipoFeito != ajustes_vidro_tipo()) {
+    vidroSlot = -1;
+    if (!vidPreparar()) return 0;
+  }
   else if (vidroSlot >= 0 && vidroContem(vidroSlotReg[vidroSlot], lido) && !vidroCruza(vidroDesde, lido))
     return vidSlot[vidroSlot];
   sl = vidroSlot + 1 < VID_NSLOTS ? vidroSlot + 1 : VID_NSLOTS - 1;
   tex = &vidSlot[sl]; fbo = &vidSlotFbo[sl];
   if (!*tex) {
     GLint ant = fboLigado();
-    int ok = vidAlvo(tex, fbo, vidBw / 2, vidBh / 2);
+    int ok = vidAlvo(tex, fbo, vidLado(vidBw), vidLado(vidBh));
     glBindTexture(GL_TEXTURE_2D, 0);
     glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)ant);
     gfx_tex_esquecer(0);
@@ -3990,19 +4010,22 @@ static void vidroAplicar(Programa *P, GfxRect r) {
   int barra = vidPend.tipo == GFX_VIDRO_BARRA;
   // Standing (barras) e Bevelled (paineis), os dois perfis do fs_glass deles.
   float bevel = (barra ? 12.0f : 28.0f) * sy, lente = (barra ? 24.0f : 38.0f) * sy;
+  int bcTipo = ajustes_vidro_tipo();
+  if (bcTipo == 1) { bevel *= barra ? 1.5f : 1.25f; lente *= 1.9f; }
+  if (bcTipo == 2) { bevel = 2.0f * sy; lente = 0.0f; }
   if (rp > hw) rp = hw;
   if (rp > hh) rp = hh;
   if (bevel > hh) bevel = hh;
   glUniform4f(u[VID_V0], hw, hh, rp, bevel > 1.0f ? bevel : 1.0f);
-  glUniform4f(u[VID_V1], lente, barra ? 0.6f : 0.0f, sy > 1.0f ? sy : 1.0f, vidPend.fonte ? 1.0f : 0.0f);
+  glUniform4f(u[VID_V1], lente, barra || bcTipo == 1 ? 0.6f : 0.0f, sy > 1.0f ? sy : 1.0f, vidPend.fonte ? 1.0f : 0.0f);
   glUniform2f(u[VID_UVPX], 1.0f / (float)telaW, -1.0f / (float)telaH);
   glUniform4fv(u[VID_SCRT], 1, vidPend.scrT);
   glUniform4fv(u[VID_SCRB], 1, vidPend.scrB);
   glUniform4f(u[VID_ARO], 1.0f, 1.0f, 1.0f, vidPend.aro);
   glUniform4f(u[VID_AROLUZ], 1.0f, 1.0f, 1.0f, vidPend.aroLuz);
-  glUniform4f(u[VID_LUZBORDA], 1.0f, 1.0f, 1.0f, 0.14f);
+  glUniform4f(u[VID_LUZBORDA], 1.0f, 1.0f, 1.0f, bcTipo == 1 ? 0.30f : bcTipo == 2 ? 0.0f : 0.14f);
   glUniform3f(u[VID_LUZDIR], -0.35f, -0.94f, 0.0f);
-  if (barra) glUniform4f(u[VID_ESPEC], 0.0f, 0.0f, 1.0f, 0.0f);
+  if ((barra && bcTipo != 1) || bcTipo == 2) glUniform4f(u[VID_ESPEC], 0.0f, 0.0f, 1.0f, 0.0f);
   else glUniform4f(u[VID_ESPEC], -0.7071f, -0.7071f, 3.0f, 0.80f);
   glUniform4fv(u[VID_DENS], 1, vidPend.dens);
   glUniform4f(u[VID_AMOSTRA], (r.x + r.w * 0.5f) / NV_TELA_W, 1.0f - (r.y + r.h * 0.5f) / NV_TELA_H,
@@ -4052,7 +4075,7 @@ void gfx_vidro_aquecer(int etapa) {
     if (!vidPreparar()) return;
     if (!vidSlot[0]) {
       GLint ant = fboLigado();
-      (void)vidAlvo(&vidSlot[0], &vidSlotFbo[0], vidBw / 2, vidBh / 2);
+      (void)vidAlvo(&vidSlot[0], &vidSlotFbo[0], vidLado(vidBw), vidLado(vidBh));
       glBindTexture(GL_TEXTURE_2D, 0);
       glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)ant);
       gfx_tex_esquecer(0);
@@ -4060,6 +4083,7 @@ void gfx_vidro_aquecer(int etapa) {
   }
 }
 static GLuint vidroFonteFixa;
+void bc_iris(GfxRect r, float raio, float esp, float forca, float a);
 GLuint gfx_vidro_fonte_fixa(GLuint tex) {
   GLuint anterior = vidroFonteFixa;
   vidroFonteFixa = tex;
@@ -4143,12 +4167,27 @@ void gfx_vidro(GfxRect r, float raio, int tipo, float cinza, float dens, float a
   if (tipo == GFX_VIDRO_BARRA) gfx_chrome_dens(vidPend.dens);
   vidPend.aro = 0.14f + (contorno ? 0.0f : video ? 0.04f : 0.0f);
   vidPend.aroLuz = 0.38f;
+  // TRANSPARENTE: quase sem tinta, borda clara e a lente forte; o teto do
+  // contraste continua resolvendo o fundo claro. DESFOCADO: uma tinta lisa e
+  // leve, sem brilho nem borda.
+  if (ajustes_vidro_tipo() == 1) {
+    vidPend.scrT[3] *= vidPend.fonte ? 0.42f : 0.62f; vidPend.scrB[3] *= vidPend.fonte ? 0.50f : 0.70f;
+    vidPend.dens[0] = 0.17f; vidPend.dens[1] = 0.62f; vidPend.dens[2] = 0.70f;
+    vidPend.aro = 0.30f; vidPend.aroLuz = 0.62f;
+  } else if (ajustes_vidro_tipo() == 2) {
+    int k;
+    for (k = 0; k < 3; k++) { vidPend.scrT[k] += 0.045f; vidPend.scrB[k] += 0.045f; }
+    if (vidPend.fonte) { vidPend.scrT[3] *= 0.86f; vidPend.scrB[3] *= 0.86f; }
+    vidPend.aro = 0.05f; vidPend.aroLuz = 0.06f;
+  }
   gfx_vidro_com_fonte += vidPend.fonte != 0;
   gfx_vidro_chapados += vidPend.fonte == 0;
   gfx_vidro_area += (int)(r.w * r.h);
   gfx_rect(r, vidPend.fonte, GFX_VIDRO, 0, 0, 0, raio, 1, 1, 1, a);
   gfx_vidro_matiz(r, raio, a);
   if (tipo == GFX_VIDRO_PAINEL) gfx_vidro_luz(r, raio, a);
+  if (ajustes_vidro_iris() == 1 && !snapAtivo && !miniAtiva && !efeitosMinimos && r.w >= 40.0f && r.h >= 40.0f)
+    bc_iris(r, raio, 2.0f, 0.42f, a);
 }
 
 // OS CANAIS DE FUNDO DA LUZ ASSADA (fundo.c: "Arte borrada" e "Frost" de tela
@@ -4306,6 +4345,194 @@ int gfx_tela_bmp(const char *caminho) {
   free(px); free(meio);
   return ok;
 }
+// ===========================================================================
+// BestCine: A BORDA ARCO-IRIS E A RODA DE VIDRO. Dois programas proprios, fora
+// da tabela de modos: cada um faz numa passada o que pediria dezenas de quads.
+// ===========================================================================
+static const char *BC_VS =
+  "attribute vec2 aPos;\n"
+  "uniform highp vec4 uR;\n uniform highp vec4 uS;\n uniform highp vec2 uTela;\n"
+  "varying highp vec2 vP;\n varying highp vec2 vT;\n"
+  "void main(){\n"
+  "  highp vec2 a = mix(uS.xy, uS.zw, aPos);\n"
+  "  vP = (a - 0.5) * uR.zw;\n"
+  "  highp vec2 p = uR.xy + a * uR.zw;\n"
+  "  vT = vec2(p.x / uTela.x, 1.0 - p.y / uTela.y);\n"
+  "  gl_Position = vec4(p.x/uTela.x*2.0-1.0, 1.0-p.y/uTela.y*2.0, 0.0, 1.0);\n"
+  "}\n";
+#define BC_FS_INI \
+  "#ifdef GL_FRAGMENT_PRECISION_HIGH\n precision highp float;\n varying highp vec2 vP;\n varying highp vec2 vT;\n" \
+  "#else\n precision mediump float;\n varying mediump vec2 vP;\n varying mediump vec2 vT;\n#endif\n" \
+  /* azul, branco, amarelo, laranja, vermelho: a ordem da dispersao na foto */ \
+  "vec3 pal(float x){\n" \
+  "  return vec3(smoothstep(.22,.46,x), smoothstep(.06,.34,x)*(1.0-smoothstep(.56,.90,x)),\n" \
+  "              (1.0-smoothstep(.40,.60,x))+.30*smoothstep(.90,1.0,x));\n}\n"
+static const char *BC_FS_IRIS = BC_FS_INI
+  "uniform vec4 uB;\n"      // meia largura, meia altura, raio, espessura
+  "uniform vec4 uC;\n"      // halo, giro, forca, alfa
+  "void main(){\n"
+  "  vec2 q = abs(vP) - uB.xy + vec2(uB.z);\n"
+  "  float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uB.z;\n"
+  "  float t = clamp(-d / uB.w, 0.0, 1.0);\n"
+  "  float an = atan(vP.y / uB.y, vP.x / uB.x) * 0.15915494 + uC.y;\n"
+  "  float x = fract(an * 2.0 - t * 0.20);\n"
+  "  float luz = smoothstep(0.0, .16, x) * (1.0 - smoothstep(.84, 1.0, x));\n"
+  "  float anel = (1.0 - smoothstep(-.6, .6, d)) * smoothstep(-.8, .6, d + uB.w);\n"
+  "  float fora = max(d, -(d + uB.w));\n"
+  "  float halo = uC.x > 0.5 ? exp(-max(fora, 0.0) * 3.2 / uC.x) * step(0.0, fora) * smoothstep(uC.x, uC.x * .5, fora) : 0.0;\n"
+  "  vec3 c = pal(x);\n"
+  "  c = mix(c, vec3(1.0), .20 + .45 * luz * smoothstep(.55, .1, abs(t - .5)) * step(.2, x) * step(x, .5));\n"
+  "  float a = anel * mix(.30, 1.0, luz) + halo * .34 * luz;\n"
+  "  gl_FragColor = vec4(c, clamp(a, 0.0, 1.0) * uC.z * uC.w);\n"
+  "}\n";
+static const char *BC_FS_RODA = BC_FS_INI
+  "uniform vec4 uB;\n"      // raio de dentro, raio de fora, passo, giro (rad)
+  "uniform vec4 uC;\n"      // salto do foco, usa arco-iris, usa fundo, alfa
+  "uniform vec4 uV;\n"      // tinta rgb e alfa
+  "uniform vec2 uO;\n"      // centro em relacao ao meio do retangulo
+  "uniform sampler2D uTex;\n"
+  "void main(){\n"
+  "  vec2 p = vP - uO;\n"
+  "  float ro = length(p), th = atan(p.x, -p.y);\n"
+  "  float s = (th - uB.w) / uB.z, sg = floor(s + .5);\n"
+  "  float ce = sg * uB.z + uB.w;\n"
+  "  float fo = clamp(1.0 - abs(ce) / uB.z, 0.0, 1.0); fo = fo * fo * (3.0 - 2.0 * fo);\n"
+  "  float r1 = uB.y + uC.x * fo;\n"
+  "  float me = (r1 - uB.x) * .5;\n"
+  "  float qr = abs(ro - uB.x - me) - me;\n"
+  "  float qa = (abs(s - sg) - .5) * uB.z * ro + 5.0;\n"
+  "  vec2 q = vec2(qr, qa) + 20.0;\n"
+  "  float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 20.0;\n"
+  "  float cov = 1.0 - smoothstep(-.7, .7, d);\n"
+  "  float so = exp(-max(d, 0.0) * .11) * .22;\n"
+  "  float fim = 1.0 - smoothstep(1.25, 1.62, abs(ce));\n"
+  "  float y = clamp((ro - uB.x) / (r1 - uB.x), 0.0, 1.0);\n"
+  "  vec3 vid = uV.rgb;\n"
+  "  float al = uV.a;\n"
+  "  if (uC.z > .5) { vid = mix(texture2D(uTex, vT).rgb, uV.rgb, uV.a); al = 1.0; }\n"
+  "  vid += vec3(.10, .12, .16) * y * y;\n"
+  "  float bor = smoothstep(-3.0, -1.0, d) * (.26 + .50 * smoothstep(.3, 1.0, y));\n"
+  "  vid = mix(vid, vec3(.90, .95, 1.0), bor);\n"
+  "  float x = fract(.56 + (p.x * .9 + (ro - uB.x)) / (r1 - uB.x) * .42);\n"
+  "  vec3 ir = mix(vec3(1.0), vec3(.62 + .38 * cos(6.2832 * (x + .02)), .66 + .30 * cos(6.2832 * (x - .30)), .74 + .26 * cos(6.2832 * (x - .62))), .92 * uC.y);\n"
+  "  ir = mix(ir, vec3(1.0), .55 * smoothstep(-7.0, -1.0, d) + .16 * y);\n"
+  "  vec3 c = mix(vid, ir, fo);\n"
+  "  float a = cov * mix(al, .97, fo);\n"
+  "  c = mix(vec3(0.0), c, cov);\n"
+  "  a = max(a, so * (1.0 - cov));\n"
+  "  gl_FragColor = vec4(c, a * fim * uC.w);\n"
+  "}\n";
+typedef struct { GLuint p; int falhou; GLint r, s, tela, b, c, v, o, tex; } BcProg;
+static BcProg bcIris, bcRoda;
+static int bcProgMontar(BcProg *g, const char *fs) {
+  GLint ok = 0;
+  if (g->p) return 1;
+  if (g->falhou || gfx_quadro_n < 3) return 0;
+  g->p = glCreateProgram();
+  glAttachShader(g->p, compila(GL_VERTEX_SHADER, BC_VS));
+  glAttachShader(g->p, compila(GL_FRAGMENT_SHADER, fs));
+  glBindAttribLocation(g->p, 0, "aPos");
+  glLinkProgram(g->p);
+  glGetProgramiv(g->p, GL_LINK_STATUS, &ok);
+  if (!ok) { printf("[vidro] efeito do BestCine sem programa\n"); glDeleteProgram(g->p); g->p = 0; g->falhou = 1; return 0; }
+  g->r = glGetUniformLocation(g->p, "uR"); g->s = glGetUniformLocation(g->p, "uS");
+  g->tela = glGetUniformLocation(g->p, "uTela"); g->b = glGetUniformLocation(g->p, "uB");
+  g->c = glGetUniformLocation(g->p, "uC"); g->v = glGetUniformLocation(g->p, "uV");
+  g->o = glGetUniformLocation(g->p, "uO"); g->tex = glGetUniformLocation(g->p, "uTex");
+  progAtual = -1;
+  return 1;
+}
+// O retangulo do layout levado para a tela, com a escala que ele sofreu.
+static float bcLevar(GfxRect *r) {
+  float w = r->w;
+  GFX_TR_RECT(r->x, r->y, r->w, r->h);
+  if (escAtiva != 1.0f) { r->x *= escAtiva; r->y *= escAtiva; r->w *= escAtiva; r->h *= escAtiva; }
+  return w > 0.0f ? r->w / w : 1.0f;
+}
+static void bcUsar(BcProg *g, GfxRect r) {
+  if (ambPendente) gfx_ambiente_descarregar();
+  dinDescarregar();
+  glUseProgram(g->p); progAtual = -1; gfx_n_prog++;
+  glUniform4f(g->r, r.x, r.y, r.w, r.h);
+  glUniform2f(g->tela, uTelaW, uTelaH);
+}
+static void bcFaixa(BcProg *g, float x0, float y0, float x1, float y1) {
+  if (x1 <= x0 || y1 <= y0) return;
+  glUniform4f(g->s, x0, y0, x1, y1);
+  glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+}
+static int bcVidEfeito(void) { return !efeitosMinimos && gfx_opacidade_grupo > 0.0f; }
+// O anel de `esp` pixels por DENTRO do retangulo, com o brilho em volta. O giro
+// lento so existe com movimento ligado; parado, o arco fica onde esta.
+void bc_iris(GfxRect r, float raio, float esp, float forca, float a) {
+  float e, halo, w, h, rp, m, giro;
+  if (r.w <= 1.0f || r.h <= 1.0f || a <= 0.004f || !bcVidEfeito() || !bcProgMontar(&bcIris, BC_FS_IRIS)) return;
+  rp = raio * r.h;
+  e = bcLevar(&r);
+  esp *= e; rp *= e;
+  halo = efeitosLeves || forca < 0.6f ? 0.0f : esp * 3.4f;
+  w = r.w; h = r.h;
+  if (rp > w * 0.5f) rp = w * 0.5f;
+  if (rp > h * 0.5f) rp = h * 0.5f;
+  m = halo + 1.5f;
+  r.x -= m; r.y -= m; r.w += 2.0f * m; r.h += 2.0f * m;
+  if (r.x >= uTelaW || r.y >= uTelaH || r.x + r.w <= 0.0f || r.y + r.h <= 0.0f) return;
+  giro = ajustes_animacoes_reduzidas() ? 0.10f : 0.10f + (float)(SDL_GetTicks() % 22000u) / 22000.0f;
+  bcUsar(&bcIris, r);
+  glUniform4f(bcIris.b, w * 0.5f, h * 0.5f, rp, esp);
+  glUniform4f(bcIris.c, halo, giro, forca, a * gfx_opacidade_grupo);
+  { float t = m + (rp > esp + halo ? rp : esp + halo) + 1.0f, l = m + esp + halo + 1.0f;
+    float ty = t / r.h, lx = l / r.w;
+    if (ty < 0.40f && lx < 0.40f) {   // peca grande: so as quatro bordas
+      bcFaixa(&bcIris, 0, 0, 1, ty); bcFaixa(&bcIris, 0, 1 - ty, 1, 1);
+      bcFaixa(&bcIris, 0, ty, lx, 1 - ty); bcFaixa(&bcIris, 1 - lx, ty, 1, 1 - ty);
+    } else bcFaixa(&bcIris, 0, 0, 1, 1); }
+}
+void bcEfeitosEncerrar(void) {
+  if (bcIris.p) glDeleteProgram(bcIris.p);
+  if (bcRoda.p) glDeleteProgram(bcRoda.p);
+  memset(&bcIris, 0, sizeof bcIris); memset(&bcRoda, 0, sizeof bcRoda);
+}
+// 1 quando o foco ficou com a borda arco-iris; 0 = quem chama desenha a dele.
+int bc_iris_foco(GfxRect r, float raio, float esp, float a) {
+  if (ajustes_vidro_iris() == 2 || !ajustes_vidro() || efeitosMinimos || bcIris.falhou) return 0;
+  bc_iris(r, raio, esp, 1.0f, a);
+  return 1;
+}
+// Quanto da tinta escura das telas o tipo de vidro deixa ficar.
+float bc_vidro_tinta(void) {
+  static const float F[3] = { 1.0f, 0.50f, 0.80f };
+  return F[ajustes_vidro_tipo()];
+}
+// A RODA: gomos de vidro entre r0 e r1 em volta de (cx, cy), um a cada `passo`
+// radianos a partir de `giro` (0 = no alto). O gomo do alto salta e acende.
+void bc_roda(float cx, float cy, float r0, float r1, float passo, float giro, float salto, float a) {
+  GfxRect t = { cx - r1 - salto - 30.0f, cy - r1 - salto - 30.0f, 2.0f * (r1 + salto + 30.0f), 0 }, q;
+  float e, ocy;
+  int tipo = ajustes_vidro_tipo();
+  GLuint fonte = 0;
+  if (a <= 0.004f || !bcProgMontar(&bcRoda, BC_FS_RODA)) return;
+  // Sem cortar na tela: aqui NV_TELA_* e o da escala da interface, menor que a
+  // tela de quem chama. O que sobra para fora a placa descarta sozinha.
+  t.h = cy + r0 * 0.2f - t.y;
+  if (t.h <= 0.0f) return;
+  q = t; ocy = cy - (t.y + t.h * 0.5f);
+  e = bcLevar(&q);
+  if (ajustes_vidro() && ajustes_vidro_fosco() && !miniAtiva && !snapAtivo && gfx_opacidade_grupo > 0.999f &&
+      ajustes_vidro_qualidade() != 1 && !(vidroDegradou && ajustes_vidro_qualidade() == 0) && vidroPronto()) {
+    gfx_ambiente_descarregar();
+    fonte = vidroFonte(q);
+  }
+  bcUsar(&bcRoda, q);
+  glUniform4f(bcRoda.b, r0 * e, r1 * e, passo, giro);
+  glUniform4f(bcRoda.c, salto * e, ajustes_vidro_iris() == 2 ? 0.0f : 1.0f, fonte ? 1.0f : 0.0f, a * gfx_opacidade_grupo);
+  { float al = fonte ? (tipo == 1 ? 0.34f : tipo == 2 ? 0.58f : 0.62f) : ajustes_vidro() ? (tipo == 1 ? 0.62f : 0.78f) : 0.97f;
+    glUniform4f(bcRoda.v, 0.055f, 0.075f, 0.135f, al); }
+  glUniform2f(bcRoda.o, (cx - (t.x + t.w * 0.5f)) * e, ocy * e);
+  glUniform1i(bcRoda.tex, 0);
+  if (fonte) { glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, fonte); texAtual = fonte; }
+  bcFaixa(&bcRoda, 0, 0, 1, 1);
+}
 // 78% e o vidro de sempre: o fator escala o alfa do miolo (folha e painel).
 float gfx_vidro_opacidade(void) { return ajustes_vidro_opacidade() / 0.78f; }
 // O tom do miolo tambem segue a opacidade: abaixo de 78% clareia (fosco), acima
@@ -4319,6 +4546,7 @@ static float vidroTom(float cinza) {
 // -40%, branco 10% -> 0 a 60%)). gfx_vidro (painel) e gfx_vidro_chip a
 // desenham; ninguem desenha outra por cima.
 void gfx_vidro_luz(GfxRect r, float raio, float a) {
+  if (ajustes_vidro_tipo() == 2) return;
   gfx_luz_canto(r, raio, r.w * 0.22f, -r.h * 0.40f, (r.w > r.h ? r.w : r.h) * 0.62f,
                 1, 1, 1, 0.10f * a);
 }
@@ -4424,6 +4652,8 @@ void gfx_vidro_borda(GfxRect r, float raio, float a) {
 }
 void gfx_vidro_aro(GfxRect r, float raio, float esp, float cr, float cg, float cb, float ca) {
   if (!ajustes_vidro_contorno()) return;
+  if (ajustes_vidro_tipo() == 2) ca *= 0.35f;
+  if (ajustes_vidro_tipo() == 1) ca = fminf(1.0f, ca * 1.5f);
   gfx_anel(r, raio, esp, cr, cg, cb, ca);
 }
 // Cartao/linha em repouso dentro de uma folha de vidro: um veu claro, sem aro.
@@ -4452,6 +4682,7 @@ void gfx_vidro_foco(GfxRect r, float raio, float foco, float a) {
     return;
   }
   gfx_cor(r, raio, cr, cg, cb, 0.09f * f * a);
+  if (bc_iris_foco(r, raio, 3.0f, f * a)) return;
   gfx_anel(r, raio, 2.0f, cr, cg, cb, 0.96f * f * a);
 }
 // Accent focus keeps the caller's geometry and light foreground. Without glass,
@@ -4476,9 +4707,10 @@ int gfx_foco_placa(GfxRect r, float raio, float foco, float a) {
   gfx_cor(r, raio, cr, cg, cb, gfx_foco_placa_alfa(cr, cg, cb) * f * a);
   if (!efeitosMinimos) gfx_brilho_topo(r, raio, 0.45f, 1.0f, 1.0f, 1.0f, 0.07f * f * a);
   // The accent ring only exists with "Contorno do vidro" on (owner 21/10).
-  if (ajustes_vidro_contorno()) gfx_anel(r, raio, 2.0f, cr, cg, cb, 0.90f * f * a);
+  if (ajustes_vidro_contorno() && !bc_iris_foco(r, raio, 3.0f, f * a)) gfx_anel(r, raio, 2.0f, cr, cg, cb, 0.90f * f * a);
   return 1;
 }
+int menu_aberto(void);
 void gfx_vidro_cartao(GfxRect r, float raio, float foco, float a) {
   float f = foco < 0.0f ? 0.0f : (foco > 1.0f ? 1.0f : foco), cr, cg, cb;
   if (f <= 0.01f || a <= 0.001f) return;
@@ -4491,6 +4723,10 @@ void gfx_vidro_cartao(GfxRect r, float raio, float foco, float a) {
     gfx_anel_fora(r, raio, 1.0f, 9.0f, cr, cg, cb, 0.22f * f * a);
     return;
   }
+  // Com o menu aberto o foco e dele: o cartao so guarda o lugar, sem arco-iris.
+  if (menu_aberto()) f *= 0.45f;
+  else { GfxRect i = { r.x - 7.0f, r.y - 7.0f, r.w + 14.0f, r.h + 14.0f };
+    if (bc_iris_foco(i, (raio * r.h + 7.0f) / i.h, 4.5f, f * a)) return; }
   gfx_anel_fora(r, raio, 2.5f, 4.0f, .54f+.46f*cr, .57f+.43f*cg, .62f+.38f*cb, f * a);
 }
 void gfx_vidro_pilula_cheia(GfxRect r, float raio, float foco, float a) {
@@ -5228,6 +5464,18 @@ void gfx_mini_comecar(GfxMini *m, float x0, float y0, float esc) {
   uTelaH = y0 + (float)m->h / esc;
   glViewport((GLint)(-x0 * esc), 0, (GLsizei)(uTelaW * esc + 0.5f), (GLsizei)(uTelaH * esc + 0.5f));
   GFX_OUTRO_FIM();
+}
+// O alvo vira um fundo opaco: a saida sem mistura copia o alfa da textura, e
+// qualquer resto abaixo de 1 deixava a janela do sistema aparecer por tras.
+void gfx_mini_opaca(void) {
+  GLfloat c[4];
+  if (!miniAtiva) return;
+  glGetFloatv(GL_COLOR_CLEAR_VALUE, c);
+  glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_TRUE);
+  glClearColor(0, 0, 0, 1);
+  glClear(GL_COLOR_BUFFER_BIT);
+  glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+  glClearColor(c[0], c[1], c[2], c[3]);
 }
 void gfx_mini_terminar(void) {
   if (!miniAtiva) return;

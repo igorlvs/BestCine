@@ -11,14 +11,14 @@
 #define NV_TELA_W 1920.f
 #define NV_TELA_H 1080.f
 typedef struct {float x,y,w,h;} GfxRect;
-typedef struct { char imdb[64],tipo[12],titulo[128],genero[128],meta[128],backdrop[64]; long tmdb; } CatItem;
+typedef struct { char imdb[64],tipo[12],titulo[128],genero[128],meta[128],backdrop[64]; long tmdb; float progresso; int episodio; } CatItem;
 typedef struct {char title[128],base[600],type[8],catId[96],genre[96],addonId[96],prov[8],tmdbTipo[16];long tmdbId;char midia[8],ordenar[48],ordem[8];long traktLista;char filtros[1024];} ColSource;
 typedef struct {int tipo,n,stackN,ini;} Fileira;
 typedef struct {int indice; GfxRect rect; const char *titulo,*arte,*genero,*meta;} Item;
 typedef int SDL_Keycode;
 typedef struct {int type;struct {struct {int sym;} keysym;int repeat;} key;} SDL_Event;
 typedef unsigned GLuint;
-enum {FILEIRA_SOCIAL=8,FILEIRA_CATALOGOS,SDL_KEYDOWN,SDL_KEYUP,SDLK_ESCAPE,SDLK_DELETE,SDLK_AC_BACK,SDLK_BACKSPACE,SDLK_LEFT,SDLK_RIGHT,SDLK_UP,SDLK_DOWN,SDLK_RETURN,SDLK_KP_ENTER,SDLK_SPACE,TXT_BODY,TXT_TITULO3,TXT_CAPTION,GFX_AVATAR,GFX_SNAP};
+enum {FILEIRA_SOCIAL=8,FILEIRA_CATALOGOS,SDL_KEYDOWN,SDL_KEYUP,SDLK_ESCAPE,SDLK_DELETE,SDLK_AC_BACK,SDLK_BACKSPACE,SDLK_LEFT,SDLK_RIGHT,SDLK_UP,SDLK_DOWN,SDLK_RETURN,SDLK_KP_ENTER,SDLK_SPACE,SDLK_MENU,SDLK_APPLICATION,TXT_BODY,TXT_HEADLINE,TXT_TITULO3,TXT_CAPTION,GFX_AVATAR,GFX_SNAP};
 static int nFileiras,temItemFoco,temAncoraFoco,temCartaoFoco,pedidoAbrir,pedidoMenu,reduz;
 static uint64_t sessao=0x100000002ULL;
 static unsigned bcFileirasRev,rev;
@@ -26,7 +26,14 @@ static GfxRect ancoraFoco;
 static Fileira fileiras[MAX_FIL];
 static CatItem dados[MAX_FIL*MAX_CARDS];
 static Item itemFoco;
-#define SDL_GetTicks() 456
+typedef unsigned Uint32;
+static Uint32 relogio=456; static int pedidoTocar,menuAberto,segurar,toqueLongo;
+#define SDL_GetTicks() relogio
+#define NV_HOLD_MS 500
+#define ponteiro_ok_longo() toqueLongo
+#define segurar_venceu(agora,desde,quem) ((agora)-(desde)>=NV_HOLD_MS)
+int menu_aberto(void) {return menuAberto;}
+int ajustes_ok_segurar(void) {return segurar;}
 #define perfis_sessao_geracao() sessao
 #define cat_revisao() rev
 #define fil_revisao() 0
@@ -96,13 +103,44 @@ static void desc_vertudo_fonte_desde(const ColSource *s,int pag) {
 #define desc_vertudo_fim() (redePag>=4)
 #define desc_vertudo_n() redeN
 static int desc_vertudo_item(int i,CatItem *d){*d=folha[i];return i<redeN;}
-#define desc_titulo_buscando() 0
+static int buscando;
+#define desc_titulo_buscando() buscando
 static void desc_pedir_titulo_semente(const char *i,long t,const char *k,const char *n,const char *a,const char *p){(void)i;(void)a;(void)p;assert((!strcmp(k,"movie")||!strcmp(k,"series"))&&*n);fichaTipo=k;ficha=t;fichas++;}
 static int naTela[MAX_FIL*MAX_CARDS+40000],quadro;
 #define ponteiro_alvo(x,y,w,h,fn,t,c,l) do { if((void*)t!=(void*)bcToque) break; int q=bcQual(bcTrilha(l),c); assert(q>=0 && q<bc.n && naTela[q]!=quadro); naTela[q]=quadro; } while(0)
 #include "mosaico.inc"
-static void key(int type,int sym) {SDL_Event e={type,{{sym},0}};bcEvento(&e);}
-static void draw(void){quadro++;bcAtualizar(.016f);bcDesenhar();}
+// O que o menu flutuante usa do resto do app.
+#define NV_MOLA_FOCO 1
+#define NV_MOLA_DESFOCO 1
+#define anim_saida(x) (x)
+#define anim_mola2_reduzida(v,x,y,d,k,r) (y)
+#define gfx_transformar(...)
+#define gfx_sem_transformar()
+#define gfx_girar(...)
+#define gfx_sem_girar()
+#define gfx_icone(...)
+#define gfx_sombra_sob(...)
+#define gfx_escala() 1
+static int gfx_vidro_camada, salvo, classico, feito, notaAberta;
+void bc_iris(GfxRect r,float a,float b,float c,float d) {(void)r;(void)a;(void)b;(void)c;(void)d;}
+int  ajustes_vidro_iris(void) {return 1;}
+int  bc_iris_foco(GfxRect r,float a,float b,float c) {(void)r;(void)a;(void)b;(void)c;return 0;}
+void bc_roda(float a,float b,float c,float d,float e,float f,float g,float h) {(void)a;(void)b;(void)c;(void)d;(void)e;(void)f;(void)g;(void)h;}
+float bc_vidro_tinta(void) {return 1;}
+int  ajustes_vidro_tipo(void) {return 0;}
+int  bc_ctx_estado(int i,int *s,int *v) {(void)i;*s=salvo;*v=0;return 1;}
+int  bc_ctx_fazer(int i,int q) {feito=i; if(q==1) salvo=!salvo; return 1;}
+int  reacao_aberta(void) {return notaAberta;}
+int  reacao_evento(const SDL_Event *e,int c) {(void)e;(void)c;return 1;}
+int  reacao_detalhe_abrir(const CatItem *ci) {notaAberta=ci!=NULL;return notaAberta;}
+void reacao_detalhe_dica(const CatItem *ci,float a) {(void)ci;(void)a;}
+int  reacao_nota(const char *id) {(void)id;return 0;}
+static void bcMenuClassico(void) {classico++;}
+#include "flutuante.inc"
+static void key(int type,int sym) {SDL_Event e={type,{{sym},0}};if(!sobreEvento(&e)) bcEvento(&e);}
+static void draw(void){quadro++;relogio+=16;if(bc.ativo)bcAtualizar(.016f);sobreAtualizar(.016f);if(bc.ativo)bcDesenhar();sobreDesenhar();}
+static void toque(int sym){key(SDL_KEYDOWN,sym);key(SDL_KEYUP,sym);}
+static void segura(void){key(SDL_KEYDOWN,SDLK_RETURN);for(int i=0;i<40;i++)draw();key(SDL_KEYUP,SDLK_RETURN);}
 static void filas(int n){nFileiras=1+n/41;for(int i=0;i<nFileiras;i++)fileiras[i]=(Fileira){0,i==nFileiras-1?n%41:41,0,i*41};}
 int main(void) {
  for(int i=0;i<MAX_FIL*MAX_CARDS;i++) {
@@ -117,11 +155,8 @@ int main(void) {
   assert(bc.n==n);
   pedidoAbrir=pedidoMenu=0;
   key(SDL_KEYUP,SDLK_RETURN);assert(!pedidoAbrir);
-  // A barra abre com o foco; dela se sobe ao menu ou se desce ao mural.
-  assert(bc.barra==2); key(SDL_KEYDOWN,SDLK_UP);assert(bc.barra==1&&!pedidoMenu);
-  key(SDL_KEYDOWN,SDLK_UP);assert(pedidoMenu);
-  key(SDL_KEYDOWN,SDLK_DOWN);key(SDL_KEYDOWN,SDLK_DOWN);assert(!bc.barra);
-  key(SDL_KEYDOWN,SDLK_UP);assert(bc.barra==2);key(SDL_KEYDOWN,SDLK_DOWN);assert(!bc.barra);
+  // Tela cheia: cima e baixo sempre andam no mural, nunca abrem nada.
+  key(SDL_KEYDOWN,SDLK_UP);key(SDL_KEYDOWN,SDLK_DOWN);assert(!pedidoMenu);
   if(n){
     char id[64]; assert(bcAtual());
     for(int i=0;i<40;i++){key(SDL_KEYDOWN,SDLK_RIGHT);draw();assert(bcAtual());}
@@ -132,11 +167,12 @@ int main(void) {
     assert(!strcmp(dados[itemFoco.indice].imdb,id));
     reduz=1; key(SDL_KEYDOWN,SDLK_RIGHT);assert(!bc.deslize&&!bc.subida);reduz=0;
   }
-  key(SDL_KEYDOWN,SDLK_AC_BACK);assert(bc.ativo && bc.barra==2);
-  key(SDL_KEYDOWN,SDLK_AC_BACK);assert(!bc.ativo && !bcLista);
+  // Voltar pede o menu do app e o mural continua ali embaixo.
+  pedidoMenu=0;key(SDL_KEYDOWN,SDLK_AC_BACK);assert(bc.ativo && pedidoMenu);pedidoMenu=0;
+  bc_mosaico(0);assert(!bc.ativo && !bcLista);
  }
  // Com rede: centenas de passos para cada lado, sempre um filme novo.
- redeErro=0;rede=1;filas(100);bc_mosaico(1);bc.barra=0;
+ redeErro=0;rede=1;filas(100);bc_mosaico(1);
  for(int i=0;i<60;i++) draw();
  for(int lado=0;lado<2;lado++) {
   static char visto[60000]; char *z=visto; int antes=bc.n;
@@ -149,7 +185,7 @@ int main(void) {
   if(!lado) { assert(novos==700 && bc.n>antes+3000); for(int i=0;i<700;i++) key(SDL_KEYDOWN,SDLK_LEFT); assert(!bc.col); }
   else assert(novos==700);
  }
- for(int i=0;i<bc.n;i++) for(int j=i+1;j<bc.n;j++) assert(strcmp(bcLista[i].id,bcLista[j].id));
+ for(int i=0;i<bc.n;i++) for(int j=i+1;j<bc.n;j++) assert(strcmp(bcLista[i].id,bcLista[j].id) || bcLista[i].serie!=bcLista[j].serie);
  // Título novo cresce no fim: o foco e os vizinhos continuam onde estavam.
  { char a[64],b[64]; strcpy(a,bcAtual()->id); strcpy(b,bcFilme(bc.linha,bc.col+1)->id);
    filas(200);rev++;draw(); assert(!strcmp(a,bcAtual()->id) && !strcmp(b,bcFilme(bc.linha,bc.col+1)->id)); }
@@ -161,7 +197,7 @@ int main(void) {
  // Cada categoria, em cada tipo, só traz o que é dela.
  for(int tipo=0;tipo<3;tipo++) for(int t=0;t<BC_NTEMA;t++) {
   if(!bcTemaVale(t,tipo)) continue;
-  bcFiltrar(-1,tipo); bcFiltrar(t,tipo); assert(bc.tema==t && !bc.n && bc.barra==0);
+  bcFiltrar(-1,tipo); bcFiltrar(t,tipo); assert(bc.tema==t && !bc.n);
   const char *g=tipo==2?BC_TEMA[t].serie:BC_TEMA[t].filme;
   redeTv=redeFilme=fora=0; quer=tipo?g:NULL;
   for(int i=0;i<200;i++) { draw(); if(!(i%9)) key(SDL_KEYDOWN,SDLK_RIGHT); }
@@ -171,11 +207,54 @@ int main(void) {
  quer=NULL;
  // Só Novelas existe em séries: trocar para filmes volta para Tudo.
  for(int t=0;t<BC_NTEMA;t++) if(!BC_TEMA[t].filme) { bcFiltrar(t,2); bcFiltrar(t,1); assert(bc.tema==-1); }
- // Pela barra: direita anda, OK aplica e desce para o mural.
- bcFiltrar(-1,0); bcBarraFoco(2); key(SDL_KEYDOWN,SDLK_RIGHT);
- key(SDL_KEYDOWN,SDLK_RETURN);key(SDL_KEYUP,SDLK_RETURN);assert(bc.tema==0&&!bc.barra);
- assert(!desfoque); bcBarraFoco(1); for(int i=0;i<9;i++) key(SDL_KEYDOWN,SDLK_RIGHT);
- key(SDL_KEYDOWN,SDLK_RETURN);key(SDL_KEYUP,SDLK_RETURN);assert(desfoque&&bc.barra==1);
+ // Segurar OK abre o menu do título; o soltar desse mesmo OK não escolhe nada.
+ bcFiltrar(-1,0); for(int i=0;i<200;i++) draw();
+ pedidoAbrir=pedidoTocar=0; { char alvo[160]; strcpy(alvo,bcAtual()->titulo);
+ segura(); assert(fl.aberto && !strcmp(fl.titulo,alvo) && fl.foco==FL_VER && !pedidoAbrir && !pedidoTocar); }
+ // As setas dão a volta no hexágono e param na borda dele.
+ key(SDL_KEYDOWN,SDLK_LEFT);assert(fl.foco==FL_VISTO); key(SDL_KEYDOWN,SDLK_LEFT);assert(fl.foco==FL_VISTO);
+ key(SDL_KEYDOWN,SDLK_DOWN);assert(fl.foco==FL_CATEGORIAS); key(SDL_KEYDOWN,SDLK_RIGHT);assert(fl.foco==FL_SORTEAR);
+ key(SDL_KEYDOWN,SDLK_UP);assert(fl.foco==FL_NOTA); key(SDL_KEYDOWN,SDLK_UP);assert(fl.foco==FL_LISTA);
+ key(SDL_KEYDOWN,SDLK_LEFT);assert(fl.foco==FL_VER);
+ toque(SDLK_AC_BACK);assert(!fl.aberto && bc.ativo && !pedidoMenu);
+ // Título de fora do catálogo: a ação espera a ficha, que não abre página nenhuma.
+ while(strncmp(bcAtual()->id,"tmdb:",5)) {key(SDL_KEYDOWN,SDLK_LEFT);draw();}
+ fl.pedido=0; fichas=0; segura(); assert(fl.aberto && fichas==1 && !fl.id[0]);
+ key(SDL_KEYDOWN,SDLK_RIGHT);assert(fl.foco==FL_LISTA);toque(SDLK_RETURN);assert(fl.espera==FL_LISTA && !salvo);
+ { CatItem *novo=dados+9000; CatItem antes=*novo; novo->tmdb=fl.tmdb; assert(bc_titulo_chegou(9000)==1);
+   draw(); assert(fl.espera<0 && salvo && feito==9000 && fl.aberto); *novo=antes; }
+ assert(!bc_titulo_chegou(1));             // pedido de outra tela segue o caminho dele
+ // Assistir pede para tocar o título do menu; quem espera demais é avisado.
+ key(SDL_KEYDOWN,SDLK_LEFT);toque(SDLK_RETURN);draw();assert(pedidoTocar && !fl.aberto && itemFoco.indice==9000);pedidoTocar=0;
+ key(SDL_KEYDOWN,SDLK_RIGHT);draw();while(strncmp(bcAtual()->id,"tmdb:",5)) {key(SDL_KEYDOWN,SDLK_RIGHT);draw();}
+ segura();toque(SDLK_RETURN);for(int i=0;i<1100;i++)draw();assert(fl.aberto && fl.espera<0 && fl.aviso);toque(SDLK_AC_BACK);
+ // A roleta: gira, dá a volta, troca a categoria atrás dela e respeita o tipo.
+ segurar=1;segura();assert(rt.aberto && !fl.aberto && rtTema()==-1);
+ key(SDL_KEYDOWN,SDLK_LEFT);assert(rtTema()>=0);key(SDL_KEYDOWN,SDLK_RIGHT);key(SDL_KEYDOWN,SDLK_RIGHT);assert(rtTema()==0);
+ for(int i=0;i<60;i++)draw();assert(bc.tema==0 && rt.aberto);
+ toque(SDLK_RETURN);assert(!rt.aberto && bc.tema==0 && bc.ativo);
+ key(SDL_KEYDOWN,SDLK_MENU);assert(rt.aberto && rtTema()==0);
+ key(SDL_KEYDOWN,SDLK_DOWN);key(SDL_KEYDOWN,SDLK_RIGHT);assert(rt.tipo==1);
+ for(int t=0;t<rt.n;t++) assert(bcTemaVale(rt.lista[t]-1,1));
+ // O sorteio para sempre num título da categoria, no foco, e abre o menu dele.
+ toque(SDLK_RETURN);assert(so.fase==1 && !rt.aberto && bc.tema==0 && bcGosto.tipo==1);
+ segurar=0;
+ { char vistos[24][64]; int difer=0;
+ for(int v=0;v<24;v++) {
+   for(int i=0;i<900 && !fl.aberto;i++) draw();
+   assert(fl.aberto && !so.fase && !bc.deslize && !strcmp(fl.titulo,bcAtual()->titulo));
+   assert(!strcmp(bcAtual()->genero,BC_TEMA[0].nome) && !bcAtual()->serie);
+   snprintf(vistos[v],64,"%s",fl.titulo); if(v && strcmp(vistos[v],vistos[v-1])) difer++;
+   fl.foco=FL_SORTEAR; toque(SDLK_RETURN); assert(so.fase==1);
+ }
+ assert(difer>20); }
+ toque(SDLK_AC_BACK);assert(!so.fase && bc.ativo && bc.tema==0);
+ // Movimento reduzido: vai direto ao resultado.
+ reduz=1;soComecar(0,1);for(int i=0;i<40;i++)draw();assert(fl.aberto);reduz=0;fl.aberto=0;
+ // Da Home só entram filme e série; "Menu completo" devolve o menu do app.
+ assert(!flAbrirHome(-1,0));strcpy(dados[7].tipo,"colecao");assert(!flAbrirHome(7,0));strcpy(dados[7].tipo,"movie");
+ assert(flAbrirHome(7,0));fl.foco=FL_MAIS;toque(SDLK_RETURN);assert(classico==1 && !fl.aberto);
+ fl.pedido=0;bcFiltrar(-1,0);
  bc_mosaico(0);rede=0;redeErro=1;
  fileiras[0].n=6;nFileiras=1;dados[1].tmdb=dados[0].tmdb;
  strcpy(dados[2].tipo,"series");strcpy(dados[3].titulo,"visto");
@@ -186,5 +265,5 @@ int main(void) {
  for(int i=0;i<MAX_FIL;i++) fileiras[i]=(Fileira){0,41,0,i*41};
  nFileiras=MAX_FIL;bc_mosaico(1);draw();assert(bc.n==MAX_FIL*MAX_CARDS-3);
  remove("mosaico.txt.teste");
- printf("OK: 0..120 titulos sem rede, 1400 passos sem repetir com rede (%d paginas), foco, menu, OK, ficha de fora, voltar, repetidos, categorias e tipos.\n",pedidos);
+ printf("OK: 0..120 titulos sem rede, 1400 passos sem repetir com rede (%d paginas), foco, menu, OK, ficha de fora, voltar, repetidos, categorias, tipos, menu do titulo, roleta e sorteio.\n",pedidos);
 }

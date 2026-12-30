@@ -246,6 +246,19 @@ static void topoMover(int dir);
 
 static int padrao(void) { return ajustes_home_layout() == HOME_LAYOUT_PADRAO; }
 static int topo(void) { return ajustes_menu_topo(); }   // #461: barra no topo
+extern int ajustes_menu_nomes(void);
+extern int bc_sobre_ativo(void);
+extern int ajustes_vidro_tipo(void);
+extern float bc_vidro_tinta(void);
+extern int bc_iris_foco(GfxRect r, float raio, float esp, float a);
+extern void bc_iris(GfxRect r, float raio, float esp, float forca, float a);
+// MENU LATERAL SO COM ICONES (o de fabrica desta edicao): a coluna nao cresce
+// ao abrir. O que anda e o foco, e o nome sai ao lado do icone escolhido.
+// Ajustes > Nomes no menu lateral = Sempre traz de volta o painel com rotulos.
+static int soIcones(void) { return !topo() && ajustes_home_layout() != HOME_LAYOUT_DINAMICA && ajustes_menu_nomes() != 2; }
+// Na Padrao com rotulos o painel e colado na borda; so com icones ele flutua.
+static int colado(void) { return padrao() && !soIcones(); }
+static float formaDe(float e) { return soIcones() ? 0.0f : e; }
 static float limita01(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 
 // A GEOMETRIA DO PAINEL numa largura `e` (0 = rail, 1 = aberto; o repique da
@@ -273,13 +286,13 @@ static MenuGeo geoEm(float e, float entrada) {
   g.w = anim_mistura(NV_MENU_W_RAIL, NV_MENU_W_ABERTO, e);
   g.h = alturaEm(e);
   g.raio = anim_mistura(NV_MENU_RAIO_RAIL, NV_MENU_RAIO_ABERTO, ec);
-  if (padrao()) {
+  if (colado()) {
     // Centrado pela altura ABERTA: as linhas ficam no mesmo y nas duas
     // larguras (so o rodape cresce), entao nada anda na vertical ao abrir.
     g.x = -(1.0f - entrada) * g.w;
     g.y = floorf((NV_TELA_H - alturaEm(1.0f)) * 0.5f);
   } else {
-    g.x = NV_MENU_X;
+    g.x = NV_MENU_X - (soIcones() ? (1.0f - entrada) * (NV_MENU_X + g.w) * 0.55f : 0.0f);
     g.y = (NV_TELA_H - g.h) * 0.5f;
   }
   g.fioM = anim_mistura(NV_MENU_FIO_RAIL, NV_MENU_FIO_ABRE, ec);
@@ -309,7 +322,7 @@ static GfxRect linhaRect(const MenuGeo *g, float y, float h, float e) {
 // fio claro de 1 px por dentro do topo (inset 0 1px 0 a 6 %): a pilula clara
 // por baixo e a opaca 1 px abaixo deixam so o fio, seguindo o arredondado.
 static void bcReflexo(GfxRect r,float raio,float a) {
-  if (!ajustes_vidro() || gfx_efeitos_minimos() || a<=.01f) return;
+  if (!ajustes_vidro() || gfx_efeitos_minimos() || ajustes_vidro_tipo()==2 || a<=.01f) return;
   float d=fminf(r.w,r.h);
   gfx_luz_canto(r,raio,r.w*.16f,-d*.18f,d*1.53f,.87f,.91f,1,.19f*a);
   gfx_luz_canto(r,raio,r.w*.98f,r.h,d*1.2f,.73f,.65f,.91f,.12f*a);
@@ -373,7 +386,7 @@ static void desenhaMaterial(const MenuGeo *g, float a) {
   GfxRect r = { g->x, g->y, g->w, g->h };
   float raio;
   if (a <= 0.01f) return;
-  if (padrao() && !topo()) { r.x -= g->raio; r.w += g->raio; }
+  if (colado() && !topo()) { r.x -= g->raio; r.w += g->raio; }
   raio = g->raio / r.h;
   // O box-shadow do CSS: o retangulo deslocado `dy` e alargado `b` (o blur)
   // em cada lado, com a queda em PIXELS (GFX_SOMBRA com uPar.x): metade da
@@ -393,7 +406,7 @@ static void desenhaMaterial(const MenuGeo *g, float a) {
     float al = anim_mistura(.80f, .86f, limita01((g->w - NV_MENU_W_RAIL) / (NV_MENU_W_ABERTO - NV_MENU_W_RAIL)));
     gfx_vidro_camada = 1;   // frost over page glass too (detail pills, tabs, cards)
     gfx_vidro_material(r, raio, al, a);
-    gfx_cor(r,raio,.15f,.21f,.33f,.20f*a);
+    gfx_cor(r,raio,.15f,.21f,.33f,.20f*bc_vidro_tinta()*a);
     bcReflexo(r,raio,a);
     gfx_vidro_camada = 0;
   } else {
@@ -403,6 +416,73 @@ static void desenhaMaterial(const MenuGeo *g, float a) {
 
 static void desenhaRodape(const MenuGeo *g, float e, float alpha, float foco, float aTexto);
 
+// O FOCO DA COLUNA DE ICONES: um circulo so, que anda de um item ao outro
+// (posicao e altura em molas criticas) com a borda arco-iris em volta, em vez
+// de um acender aqui e outro apagar ali. `a` e a presenca dele.
+static struct { float y, vy, a, va, larg, vl; int em; } colFoco = { .em = -1 };
+static float colunaY(const MenuGeo *g, int id) {
+  int k = 0, p, ord[MENU_N + 1];
+  if (id == MENU_RODAPE) return g->rodY + g->rodH * 0.5f;
+  ordemVidro(ord);
+  for (p = 0; p < MENU_N + 1; p++) {
+    if (!mostra(ord[p])) continue;
+    if (ord[p] == id) return linhaY(g, k) + NV_MENU_ITEM_H * 0.5f;
+    k++;
+  }
+  return g->rodY + g->rodH * 0.5f;
+}
+static const char *nomeDaLinha(int i) {
+  return i == MENU_RODAPE ? i18n("Trocar de perfil") : i == MENU_PERFIL ? i18n("Perfil") : menu_rotulo(i);
+}
+static void colunaAtualizar(float dt) {
+  MenuGeo g = geoEm(0.0f, 1.0f);
+  int reduz = anim_politica_reduzida || ajustes_animacoes_reduzidas();
+  float y, l;
+  if (!aberto) {
+    colFoco.a = anim_mola2(&colFoco.va, colFoco.a, 0.0f, dt, 20.0f);
+    if (colFoco.a < 0.004f) { colFoco.a = 0.0f; colFoco.va = 0.0f; colFoco.em = -1; }
+    return;
+  }
+  y = colunaY(&g, linha);
+  l = (float)txt_largura(TXT_BODY, nomeDaLinha(linha));
+  if (colFoco.em < 0 || reduz) { colFoco.y = y; colFoco.larg = l; colFoco.vy = colFoco.vl = 0.0f; }
+  colFoco.em = linha;
+  colFoco.y = anim_mola2(&colFoco.vy, colFoco.y, y, dt, 21.0f);
+  colFoco.larg = anim_mola2(&colFoco.vl, colFoco.larg, l, dt, 21.0f);
+  colFoco.a = anim_mola2(&colFoco.va, colFoco.a, 1.0f, dt, 18.0f);
+}
+static void colunaFoco(const MenuGeo *g, float a) {
+  float d = NV_MENU_ITEM_H + MK(4.0f), cx = g->x + NV_MENU_ICONE_RAIL, f = limita01(colFoco.a) * a;
+  GfxRect r = { cx - d * 0.5f, colFoco.y - d * 0.5f, d, d };
+  if (f <= 0.01f) return;
+  gfx_cor(r, 0.5f, 0.70f, 0.80f, 0.98f, 0.22f * f);
+  gfx_luz_canto(r, 0.5f, r.x + d * 0.3f, r.y - d * 0.15f, d * 1.1f, 1, 1, 1, 0.20f * f);
+  if (!bc_iris_foco(r, 0.5f, MK(4.0f), f)) gfx_anel(r, 0.5f, MK(2.5f), 0.92f, 0.96f, 1.0f, 0.92f * f);
+}
+// O nome do item em foco, numa capsula de vidro ao lado da coluna.
+static void colunaNome(const MenuGeo *g, float a) {
+  float f = limita01(colFoco.a) * a, h = MK(52.0f), pad = MK(22.0f);
+  GfxRect r;
+  int i;
+  if (f <= 0.01f || ajustes_menu_nomes() == 1) return;
+  r = (GfxRect){ g->x + g->w + MK(14.0f) - MK(10.0f) * (1.0f - f), colFoco.y - h * 0.5f, colFoco.larg + 2.0f * pad, h };
+  gfx_sombra_sob((GfxRect){ r.x - MK(18.0f), r.y - MK(8.0f), r.w + MK(36.0f), r.h + MK(34.0f) }, 1.0f,
+                 MK(22.0f) * gfx_escala(), 0.5f, 0, 0, 0, 0.34f * f, r, h * 0.5f, 0.0f);
+  gfx_vidro_camada = 1;
+  if (ajustes_vidro()) gfx_vidro_material(r, 0.5f, 0.86f, f);
+  else gfx_cor(r, 0.5f, .082f, .086f, .102f, f);
+  gfx_vidro_camada = 0;
+  gfx_recorte(r.x + pad * 0.5f, r.y, r.w - pad, r.h);
+  for (i = 0; i < NV_MENU_FOCOS; i++) {
+    float af = limita01(animFoco[i] * 1.6f - 0.6f);
+    TxtLinha l;
+    if (af <= 0.01f) continue;
+    l = txt_linha(TXT_BODY, nomeDaLinha(i), 255, 255, 255, 255);
+    txt_desenhar_alpha(l, r.x + pad, r.y + (r.h - l.h) * 0.5f, af * f);
+  }
+  gfx_sem_recorte();
+}
+
 // O PAINEL nas duas larguras. `e` vai de 0 (rail: so icones) a 1 (aberto, com
 // rotulos; passa um pouco no repique); `a` e a opacidade do painel todo;
 // `focos` diz se as molas de foco valem (a rail parada nao tem foco: a
@@ -411,6 +491,7 @@ static void desenhaBarra(float e, float a, int focos, float entrada) {
   float ar, ag, ab;
   float ec = limita01(e);
   MenuGeo g = geoEm(e, entrada);
+  int icones = soIcones();
   // O rotulo entra com a largura, nao antes dela: `e` ao quadrado segura a
   // palavra ate o painel ter espaco de verdade, senao ela nasce espremida
   // contra o icone.
@@ -424,7 +505,8 @@ static void desenhaBarra(float e, float a, int focos, float entrada) {
   // Tudo daqui para baixo fica preso ao painel. Sem o recorte, o rotulo — que
   // e desenhado no x fixo do texto — vaza para o conteudo enquanto o painel
   // ainda esta estreito.
-  gfx_recorte(g.x, g.y, g.w, g.h);
+  if (icones) colunaFoco(&g, a);
+  else gfx_recorte(g.x, g.y, g.w, g.h);
   for (int p = 0; p < MENU_N + 1; p++) {
     int i = ord[p];
     if (!mostra(i)) continue;
@@ -433,7 +515,7 @@ static void desenhaBarra(float e, float a, int focos, float entrada) {
     float cy = y + NV_MENU_ITEM_H * 0.5f;
     GfxRect linhaR = linhaRect(&g, y, NV_MENU_ITEM_H, e);
     int atual = (i == paginaAtual());
-    focoLinha(linhaR, f, a);
+    if (!icones) focoLinha(linhaR, f, a);
     // ONDE VOCE ESTA: um ponto de 5 px no acento (regra 4: acento so para
     // estado). Aberto, a 6 px da ponta esquerda da linha, no meio da altura
     // (.it.ativo::after); na rail, 8 px acima da base do circulo, centrado
@@ -456,7 +538,7 @@ static void desenhaBarra(float e, float a, int focos, float entrada) {
       float bw = br > f ? br : f;
       float tr = anim_mistura(NV_MENU_FG_R, 1.0f, bw), tg = anim_mistura(NV_MENU_FG_G, 1.0f, bw),
             tb = anim_mistura(NV_MENU_FG_B, 1.0f, bw);
-      iconeTraco(i, icx, cy, NV_MENU_ICONE, tr, tg, tb, op * a);
+      iconeTraco(i, icx, cy, NV_MENU_ICONE * (icones ? 1.0f + 0.12f * f : 1.0f), tr, tg, tb, op * a);
       if (aRot > 0.01f) {
         // Texto ja rasterizado nao muda de cor: troca no meio da mola, e a
         // opacidade anda com ela.
@@ -473,7 +555,8 @@ static void desenhaBarra(float e, float a, int focos, float entrada) {
     float fx = anim_mistura(icx - MK(20.0f), g.x + NV_MENU_PAD + MK(14.0f), ec);
     gfx_cor((GfxRect){ fx, g.fioY, fw, MK(1.0f) }, 0, 1, 1, 1, anim_mistura(.10f, .08f, ec) * a); }
   desenhaRodape(&g, e, a, focos ? animFoco[MENU_RODAPE] : 0.0f, aRot);
-  gfx_sem_recorte();
+  if (icones) colunaNome(&g, a);
+  else gfx_sem_recorte();
 }
 
 int menu_iniciar(void) {
@@ -681,6 +764,7 @@ void menu_atualizar(float dt, Uint32 agora) {
   if (!aberto) buscaOk = buscaLongo = 0;
   if (tvAtivo()) { tvAtualizar(dt); return; }
   if (topo()) topoAtualizar(dt);
+  else if (soIcones()) colunaAtualizar(dt);
   // Recolhido e assentado nao custa nada: nem mola, nem laco pelos destinos.
   // A forma (`expande`, mola subamortecida) e o veu (`desliza`, rampa reta)
   // assentam em tempos diferentes; zerar so "se desliza == 0" deixava resto de
@@ -697,7 +781,7 @@ void menu_atualizar(float dt, Uint32 agora) {
   // Com Animacoes reduzidas vai direto ao alvo.
   if (anim_politica_reduzida || ajustes_animacoes_reduzidas()) { expande = alvo; expandeV = 0.0f; }
   else {
-    float z = padrao() ? 1.0f : NV_MENU_MOLA_Z, w = NV_MENU_MOLA_W, h;
+    float z = padrao() || soIcones() ? 1.0f : NV_MENU_MOLA_Z, w = NV_MENU_MOLA_W, h;
     int k;
     if (dt > 0.05f) dt = 0.05f;
     h = dt * 0.25f;
@@ -787,7 +871,7 @@ static void desenhaRodape(const MenuGeo *g, float e, float alpha, float foco, fl
   GfxRect av;
 
   if (alpha <= 0.01f) return;
-  focoLinha(linhaRect(g, g->rodY, g->rodH, e), foco, alpha);
+  if (!soIcones()) focoLinha(linhaRect(g, g->rodY, g->rodH, e), foco, alpha);
 
   av.x = cx - tam * 0.5f;
   av.y = cy - tam * 0.5f;
@@ -833,7 +917,7 @@ static void desenhaRodape(const MenuGeo *g, float e, float alpha, float foco, fl
 
 // O PAINEL ESTA NA TELA? E com que forma. Fechado e assentado, com a rail
 // fixa, e a rail (e = 0); recolhida e fechada, nada.
-static int railFixa(void) { return !topo() && !ajustes_rail_recolhida() && !(sobre && semRail); }
+static int railFixa(void) { return !bc_mosaico_ativo() && !bc_sobre_ativo() && !topo() && !ajustes_rail_recolhida() && !(sobre && semRail); }
 
 // Borda direita do menu classico, em px da tela REAL (o menu e camada
 // ampliada, escala.h), para a ilha do relogio. Abrindo, devolve logo a largura
@@ -843,7 +927,8 @@ float menu_barra_borda(void) {
   MenuGeo g;
   float e;
   if (tvAtivo() || topo()) return 0.0f;
-  if (aberto) e = 1.0f;
+  if (soIcones() && (aberto || desliza >= 0.002f || railFixa())) e = 0.0f;
+  else if (aberto) e = 1.0f;
   else if (desliza >= 0.002f || expande > 0.004f) e = limita01(expande);
   else if (railFixa()) e = 0.0f;
   else return 0.0f;
@@ -889,17 +974,17 @@ static void menu_desenharCorpo_(Uint32 agora) {
   // O VEU usa a rampa CRUA: a medida da referencia e uma reta (ver
   // NV_MENU_ABRIR_MS). A FORMA anda na mola da ilha (`expande`).
   float entrada = anim_suave(desliza);
-  float e = expande;
+  float e = formaDe(expande);
   // Luz ESCURA nascendo 600 px fora da tela, na altura do meio: e quase uma
   // rampa horizontal (o centro esta longe), zerada por volta de x = 1100. Um
   // quad do tamanho da area que ela alcanca, nao da tela inteira.
   gfx_luz_canto((GfxRect){ 0, 0, NV_MENU_VEU_ALC - 600.0f, NV_TELA_H }, 0.0f,
-                -600.0f, NV_TELA_H * 0.5f, NV_MENU_VEU_ALC, 0, 0, 0, NV_MENU_VEU * desliza);
+                -600.0f, NV_TELA_H * 0.5f, NV_MENU_VEU_ALC, 0, 0, 0, NV_MENU_VEU * (soIcones() ? 0.62f : 1.0f) * desliza);
   // Com a rail fixa o painel ja esta na tela e so cresce; recolhida, na
   // Moderna ele nasce (e some) pela opacidade no mesmo lugar, na Padrao
   // desliza de fora da tela pela esquerda.
-  { float a = fixa ? 1.0f : (padrao() ? 1.0f : entrada);
-    float ent = (fixa || !padrao()) ? 1.0f : entrada;
+  { float a = fixa ? 1.0f : (colado() ? 1.0f : entrada);
+    float ent = (fixa || (!colado() && !soIcones())) ? 1.0f : entrada;
     MenuGeo g = geoEm(e, ent);
     if (aberto) {
       ponteiro_alvo(0, 0, NV_TELA_W, NV_TELA_H, NULL, ponteiroFora, 0, 0);
@@ -1780,14 +1865,22 @@ static void topoCapsula(const TopoCapsula *c, float x0, float y, int foco, float
   float ca = limita01(c->a) * a;
   if (ca <= 0.004f || c->w <= 0.5f) return;
   gfx_cor(r, .5f, foco?.92f:.70f, foco?.97f:.81f, 1, (foco ? 1.0f : .24f) * ca);
-  if (foco) gfx_anel(r, .5f, 2, 1, 1, 1, .86f*ca);
+  if (foco && !bc_iris_foco((GfxRect){ r.x - TK(3.0f), r.y - TK(3.0f), r.w + TK(6.0f), r.h + TK(6.0f) }, .5f, TK(3.6f), ca)) gfx_anel(r, .5f, 2, 1, 1, 1, .86f*ca);
 }
 
 // Onde o quadrado do perfil pousa, em pixels de 1920x1080: o destino da
 // passagem entre a escolha de perfil e a Home (perfilsel_passagem).
 int bc_menu_avatar(GfxRect *r) {
   float e = NV_MENU_ESCALA;
-  if (!topo()) return 0;
+  if (!topo()) {
+    // Na lateral fixa so com icones ele pousa no quadrado do rodape da coluna.
+    MenuGeo g;
+    if (!soIcones() || ajustes_rail_recolhida()) return 0;
+    g = geoEm(0.0f, 1.0f);
+    *r = (GfxRect){ (g.x + NV_MENU_ICONE_RAIL - NV_MENU_AVATAR_RAIL * 0.5f) * e, (g.rodY + (g.rodH - NV_MENU_AVATAR_RAIL) * 0.5f) * e,
+                    NV_MENU_AVATAR_RAIL * e, NV_MENU_AVATAR_RAIL * e };
+    return 1;
+  }
   *r = (GfxRect){ (TOPO_X + TOPO_TRILHA) * e, (TOPO_Y + TOPO_TRILHA) * e, TOPO_PILULA_H * e, TOPO_PILULA_H * e };
   return 1;
 }

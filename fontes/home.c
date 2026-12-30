@@ -32,6 +32,7 @@
 #include "proximo.h"
 #include "vertudo.h"
 #include "ctxmenu.h"
+#include "segurar.h"
 #include "marco.h"
 #include "titulotempo.h"
 static TituloTempo heroTempo;
@@ -109,6 +110,9 @@ int video_registro_negado(void); /* video.h: motivo do trailer bloqueado */
 static unsigned bcFileirasRev;
 void bc_mosaico(int ativo);
 int bc_mosaico_ativo(void);
+int bc_sobre_ativo(void);
+int menu_aberto(void);
+int bc_iris_foco(GfxRect r, float raio, float esp, float a);
 #ifndef NV_REC_URL
 #define NV_REC_URL ""
 #endif
@@ -1486,7 +1490,19 @@ static void heroPasso(int d) {
 // fileira". Continuar assistindo, o Top 10 (pilha ou numeral) e o destaque
 // ficam com o visual proprio — nao passam chave, e o menu nao oferece forma.
 // Pasta de colecao nao tem titulo: abre o menu so da fileira.
+static int bcHomeSegurou(int indice);
+static void menuCartazClassico(void);
 static void abrirMenuCartaz(void) {
+  // Filme ou serie: o que abre e a escolha em Ajustes (Ao segurar OK). Pasta de
+  // colecao e pilha fechada nao sao um titulo e seguem no menu de sempre.
+  int hero = focoHero || foco.fileira < 0 || foco.fileira >= nFileiras;
+  const Fileira *s = hero ? NULL : &fileiras[foco.fileira];
+  if (hero ? bcHomeSegurou(heroAtual)
+           : s->tipo != FILEIRA_CATALOGOS && !(s->tipo == FILEIRA_TOP10 && s->stackN) &&
+             bcHomeSegurou(fileiraItemIndice(s, foco.coluna))) return;
+  menuCartazClassico();
+}
+static void menuCartazClassico(void) {
   const Fileira *s;
   if (focoHero || foco.fileira < 0 || foco.fileira >= nFileiras) {
     ctx_fileira(NULL, NULL);
@@ -2593,7 +2609,9 @@ static void home_evento_(const SDL_Event *e) {
   { SDL_Keycode kk = e->key.keysym.sym;
     int ehOk = (kk == SDLK_RETURN || kk == SDLK_KP_ENTER || kk == SDLK_SPACE);
     if (e->type == SDL_KEYDOWN && ehOk) {
-      if (!okPressionando) {
+      // Repeticao de um toque que comecou noutra tela (o menu fecha no KEYDOWN)
+      // nao e um toque novo aqui.
+      if (!okPressionando && !e->key.repeat) {
         okPressionando = 1;
         okLongDisparado = 0;
         okConsumirSoltura = 0;
@@ -4301,7 +4319,8 @@ int home_streaming_barra(const int **pastas) {
 // A pilula da barra (layout Dinamica, menu.c) so aparece com a pagina no
 // topo: 1 com o destaque inteiro na tela, 0 depois de ~140 px de rolagem.
 float home_topo_fracao(void) {
-  if (bc_mosaico_ativo()) return 1;
+  // Mosaico em tela cheia, ou um menu por cima: a barra do topo so vem com o menu aberto.
+  if (bc_mosaico_ativo() || bc_sobre_ativo()) return 0;
   float f;
   // Barra no topo (#461): so com o foco no destaque, como a pilula na pagina rolada.
   if (ajustes_home_layout() != HOME_LAYOUT_DINAMICA) return ajustes_menu_topo() ? (float)focoHero : 1.0f;
@@ -5709,6 +5728,8 @@ static void desenhaHero(Uint32 agora, float saida) {
         // retangulo, entao 0,5 e a pilula exata em qualquer largura.
         if (btnFoco) {
           int tb = botao_superficie(bt, 1.0f, aBtn);
+          if (focoHero && !menu_aberto() && !bc_sobre_ativo())
+            bc_iris_foco((GfxRect){ bt.x - 6.0f, bt.y - 6.0f, bt.w + 12.0f, bt.h + 12.0f }, 0.5f, 5.0f, aBtn);
           lb = txt_linha(TXT_DET_BOTAO, rot, tb, tb, tb, 255);
         }
         // Resting actions share the cached frost sheet, including glass off.
@@ -8992,13 +9013,29 @@ void home_abrir_sessao(void) {
 // As entradas publicas ligam a camada. Os retangulos de foco sao sempre em
 // pixels da tela real (home.h), inclusive durante o desenho de outra camada.
 static float homeUnidade(void) { return gfx_escala_txt(); }
+static void bcMenuClassico(void) { menuCartazClassico(); }
 #include "mosaico.inc"
-void home_evento(const SDL_Event *e) { TXT_INI(); if(bc.ativo) bcEvento(e); else home_evento_(e); TXT_FIM(); }
-void home_atualizar(float dt, Uint32 agora) { TXT_INI(); home_atualizar_(dt, agora); if(bc.ativo) bcAtualizar(dt); TXT_FIM(); }
+#include "flutuante.inc"
+static int bcHomeSegurou(int indice) {
+  int modo = ajustes_ok_segurar(), solto = ponteiro_ok_longo() || !(SDL_GetKeyboardState(NULL)[SDL_SCANCODE_RETURN] || okConsumirSoltura);
+  const CatItem *ci;
+  if (modo == 2) return 0;
+  if (!flAbrirHome(indice, !solto)) return 0;
+  if (modo == 1) { ci = cat_item_exato(indice); bcLerGosto(); rtAbrir(ci ? bcTemaDoGenero(ci->genero, bcGosto.tipo) : -1, !solto); fl.anim = 0; }
+  return 1;
+}
+// Quem chega de outra tela, ou troca de perfil, nao encontra menu velho aberto.
+static void bcSobreZerar(void) { fl.aberto = rt.aberto = so.fase = fl.notando = 0; fl.anim = rt.anim = 0; }
+void home_evento(const SDL_Event *e) { TXT_INI(); if (!sobreEvento(e)) { if(bc.ativo) bcEvento(e); else home_evento_(e); } TXT_FIM(); }
+void home_atualizar(float dt, Uint32 agora) { TXT_INI(); home_atualizar_(dt, agora); if(bc.ativo) bcAtualizar(dt); sobreAtualizar(dt); if(bc_sobre_ativo()) heroUltTecla = SDL_GetTicks(); TXT_FIM(); }
 // heroArteRect is layer px: the trailer step runs in the same layer (#205).
-void home_trailer_passo(int topo, float dt, Uint32 agora) { TXT_INI(); home_trailer_passo_(topo && !bc.ativo, dt, agora); TXT_FIM(); }
+void home_trailer_passo(int topo, float dt, Uint32 agora) { TXT_INI(); home_trailer_passo_(topo && !bc.ativo && !bc_sobre_ativo(), dt, agora); TXT_FIM(); }
 void bc_perfil_passagem(Uint32 agora);
-void home_desenhar(Uint32 agora) { TXT_INI(); if(bc.ativo) bcDesenhar(); else home_desenhar_(agora); TXT_FIM(); bc_perfil_passagem(agora); }
+void home_desenhar(Uint32 agora) {
+  TXT_INI(); if(bc.ativo) bcDesenhar(); else home_desenhar_(agora); sobreDesenhar(); TXT_FIM();
+  if (fl.notando) reacao_detalhe_dica(NULL, 0.0f);
+  bc_perfil_passagem(agora);
+}
 int home_cartao_foco_por_cima(int indice) {
   int r;
   TXT_INI(); r = home_cartao_foco_por_cima_(indice); TXT_FIM();

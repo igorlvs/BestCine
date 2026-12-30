@@ -58,7 +58,7 @@ components:
 
 A Home abre com o destaque e as fileiras do servidor. A barra de vidro flutua sobre a arte e recua quando o foco desce para o catálogo.
 
-O Mosaico ocupa a tela de ponta a ponta. As capas passam pelo centro, onde o filme em foco ganha um aro claro. O título fica abaixo, sobre uma placa escura.
+O Mosaico ocupa a tela de ponta a ponta, sem barras. O menu só aparece com Voltar. As capas passam pelo centro, onde o filme em foco ganha um aro claro. O título fica abaixo, sobre uma placa escura.
 
 **Características principais**
 - Vidro grafite com reflexos perolados.
@@ -91,7 +91,12 @@ Use círculos para os filmes do Mosaico, quadrados de cantos arredondados para p
 ## Components
 - **Menu horizontal** — Mosaico vem logo após Início. A aba atual recebe azul a 24% de opacidade. A cápsula opaca acompanha o controle.
 - **Perfis** — Centralize avatar, nome e indicação de PIN. Mostre a placa de vidro quando o avatar tiver pelo menos 120 px e o intervalo for de 22 px ou mais. Em falha de carga, ofereça nova tentativa com OK.
-- **Mosaico** — Sem arte, mostre o título no círculo. Uma barra de vidro abaixo do menu traz o tipo em cima e as categorias embaixo; com o foco nos títulos, ela se recolhe numa cápsula com o filtro atual. OK abre a ficha, Cima na primeira linha volta à barra e Voltar vai dos títulos à barra e dela ao Início. O desfoque das bordas é opcional e vem desligado.
+- **Menu lateral** — Cápsula estreita de vidro, só com ícones. O nome aparece numa etiqueta ao lado do ícone em foco. A barra antiga, que abre com os nomes, continua como opção.
+- **Mosaico** — Sem arte, mostre o título no círculo. OK abre a ficha, segurar OK abre o menu flutuante e Voltar pede o menu do app. Uma cápsula no alto diz a categoria e o tipo ao entrar, ao trocar e com o menu aberto. As dicas de tecla somem após 9 segundos. O desfoque das bordas é opcional e vem desligado.
+- **Menu flutuante** — Nasce do título e fica sobre ele. O título ocupa o centro e as seis ações formam um hexágono de botões de 109 px. O nome da ação em foco fica embaixo. Na tela inicial, uma cápsula leva ao menu completo.
+- **Roleta** — Meia roda de vidro saindo da borda de baixo. A fatia do alto sobe 40 px e fica iridescente, com texto escuro. O miolo sorteia. A categoria só é aplicada depois de 0,6 s sem girar.
+- **Tipos de vidro** — Fosco: desfoque forte e borda fina de luz. Transparente: pouco desfoque, lente nas bordas e aro claro. Desfocado: desfoque liso, sem lente nem brilho.
+- **Borda arco-íris** — Anel que dispersa a luz, com trechos escuros e brilho leve. Por padrão, só no item em foco. Desligada, volta o aro gelo.
 - **Ficha do título** — Sinopse e dados em um painel de vidro. O botão em foco usa a cor de realce do usuário, e o nome da ação aparece ao lado.
 - **Nota** — Estrela ao lado de Reproduzir. A folha abre no centro com as cinco estrelas em foco. Depois de salvar, o foco vai para Fechar.
 - **Agenda do mês** — Calendário à esquerda e episódios do dia à direita.

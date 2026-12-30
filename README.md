@@ -5,15 +5,22 @@ Edição do BestCine TV Lite 1.1.38 com acabamento de vidro, para Android TV ARM
 | Ficha do filme | Dar nota |
 | --- | --- |
 | ![Ficha do filme](capturas/ficha.jpg) | ![Folha de nota](capturas/nota.jpg) |
-| **Mosaico** | **Agenda do mês** |
-| ![Mosaico](capturas/mosaico.jpg) | ![Agenda do mês](capturas/agenda.jpg) |
+| **Mosaico em tela cheia** | **Menu flutuante** |
+| ![Mosaico em tela cheia](capturas/mosaico.jpg) | ![Menu flutuante](capturas/menu-flutuante.jpg) |
+| **Roleta de categorias** | **Agenda do mês** |
+| ![Roleta de categorias](capturas/roleta.jpg) | ![Agenda do mês](capturas/agenda.jpg) |
 
 ## O que mudou
 
 - **Ficha de filmes e séries**: sinopse e dados em um painel de vidro, botões com resposta de mola e o nome da ação ao lado do botão em foco. Frases, ficha de produção e detalhes também ganharam painéis.
 - **Dar nota**: a estrela fica ao lado de Reproduzir. OK abre uma folha com cinco estrelas já em foco.
-- **Perfis**: cartões quadrados de vidro, com transição entre eles.
-- **Mosaico**: filmes e séries do catálogo do TMDB, sem repetir títulos. Uma barra no alto escolhe entre 24 categorias, como Terror, Dorama, Anime e Infantil, e entre filmes, séries ou os dois.
+- **Perfis**: cartões quadrados de vidro. O anel de foco anda de um perfil para o outro, e a tela deixou de ser redesenhada inteira a cada quadro.
+- **Mosaico em tela cheia**: filmes e séries do catálogo do TMDB, sem repetir títulos e sem barras. Voltar traz o menu, no alto ou na lateral.
+- **Menu flutuante**: segure OK em um filme ou série, na tela inicial ou no Mosaico, para assistir, pôr na lista, dar nota, marcar como visto, sortear ou abrir as categorias.
+- **Roleta de categorias**: 24 categorias, como Terror, Dorama, Anime e Infantil, em uma roda de vidro. O centro sorteia um título dentro da categoria e do tipo escolhidos.
+- **Menu lateral só com ícones**: opção em Ajustes. O nome aparece ao lado do ícone em foco.
+- **Três tipos de vidro**: Fosco, Transparente e Desfocado, com amostras em Ajustes.
+- **Borda arco-íris**: no item em foco, em todo o vidro ou desligada.
 - **Mosaico mais leve**: cada título é desenhado de uma vez só, o fundo fica pronto numa imagem pequena e as capas chegam do centro para fora. Se a TV não acompanhar, os painéis perdem o vidro sozinhos.
 - **Explorar saiu**: a aba deu lugar às categorias do Mosaico. O atalho "Explorar parecidos" da ficha saiu junto.
 - **Agenda**: o mês divide a tela entre o calendário e os episódios do dia. A lista da semana continua como era.
@@ -22,7 +29,9 @@ Edição do BestCine TV Lite 1.1.38 com acabamento de vidro, para Android TV ARM
 ## Controle remoto
 
 - **Nota**: ← e → mudam meia estrela, 1 a 5 escolhem direto e OK salva. ↓ leva a Gostei, Mais ou menos, Não gostei e Remover nota. Depois de salvar, ← e OK desfazem. ↑ na ficha também abre a folha.
-- **Mosaico**: ele abre com o foco nas categorias. ← e → escolhem, OK aplica e ↓ desce para os títulos. ↑ leva ao tipo e ao desfoque das bordas, que vem desligado e também está em Ajustes, Tela inicial. Nos títulos, OK abre a ficha e Voltar retorna às categorias.
+- **Mosaico**: as setas andam pelos títulos e OK abre a ficha. Voltar mostra o menu e, de novo, esconde. A tecla Menu do controle abre a roleta. O desfoque das bordas vem desligado e fica em Ajustes, Tela inicial.
+- **Menu flutuante**: segure OK. As setas passam entre as ações, OK confirma e Voltar fecha. Em Ajustes, "Ao segurar OK" troca por abrir direto a roleta ou o menu clássico.
+- **Roleta**: ← e → giram e o Mosaico já muda atrás dela. OK fica na categoria. ↓ vai ao centro, onde ← e → trocam filmes e séries e OK sorteia.
 - **Guia**: pare em um canal por 600 ms para ver a prévia. OK abre em tela cheia e OK longo alterna favorito. O provedor pode contar a prévia como reprodução.
 - **Agenda**: no mês, as setas mudam o dia. Em um dia vazio, OK vai ao episódio mais próximo.
 
@@ -34,7 +43,9 @@ O pacote `br.bestcine.tvx` é separado do BestCine oficial, com login e dados pr
 
 ## O que foi testado
 
-Em um celular Android, por adb: ficha de filme e de série, folha de nota, perfis, Mosaico com categorias e tipos, Agenda, guia, prévia dos jogos e Ajustes. O salvamento da nota foi testado sem gravar na conta. No celular, o desenho do Mosaico em movimento caiu de cerca de 3,6 para 2,1 ms por quadro. Esta versão ainda não foi medida em um Fire TV Stick.
+Em um celular Android, por adb: Mosaico em tela cheia com o menu no alto e na lateral, menu flutuante na tela inicial e no Mosaico, roleta, sorteio, os três tipos de vidro, a borda arco-íris nas três opções e as três opções de "Ao segurar OK". O custo de desenho da tela de perfis caiu de cerca de 3,3 para 1,7 ms por quadro no celular.
+
+No menu flutuante, Assistir, Minha lista, Dar nota e Já vi não foram confirmados até o fim, para não mexer na conta usada no teste. Esta versão ainda não foi medida em um Fire TV Stick.
 
 ## Reconstruir
 
@@ -47,4 +58,4 @@ python montar.py "C:\caminho\BestCineTV-android-lite-universal.apk" "C:\caminho\
 python testar.py zig cc -O1 -w
 ~~~
 
-SHA-256 do APK: `f69a3d07f491ffd4c101bee3b4a8ab86811035721722c06462a8f61cc546c6ca`
+SHA-256 do APK: `c5f620c951751159da0b7494d2716ea4e2823efbe474d50fe6faffe96a5d790b`
