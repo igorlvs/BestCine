@@ -7,7 +7,7 @@
 <p align="center">TCL (C6K+), Philips, Sony, Philco, Xiaomi, Chromecast e outras com Android TV</p>
 
 <p align="center">
-  <a href="https://github.com/igorlvs/BestCine/releases/download/v1.1.39.1/BestCine-Prisma-1.1.39.1-android-tv.apk"><img src="capturas/baixar.png" alt="Baixar o APK para TV Box, Mi Box, Fire TV e Google TV" width="260"></a>
+  <a href="https://github.com/igorlvs/BestCine/raw/main/BestCine-Prisma-1.1.39.1-android-tv.apk"><img src="capturas/baixar.png" alt="Baixar o APK para TV Box, Mi Box, Fire TV e Google TV" width="260"></a>
 </p>
 
 <p align="center">
@@ -86,7 +86,7 @@ O provedor pode contar a prévia de um canal como reprodução.
 
 ## Instalar
 
-1. [Baixe o APK](https://github.com/igorlvs/BestCine/releases/download/v1.1.39.1/BestCine-Prisma-1.1.39.1-android-tv.apk) e abra o arquivo no aparelho.
+1. [Baixe o APK](https://github.com/igorlvs/BestCine/raw/main/BestCine-Prisma-1.1.39.1-android-tv.apk) e abra o arquivo no aparelho.
 2. Autorize a instalação de fontes desconhecidas, se o sistema pedir.
 3. Entre com a sua conta.
 
