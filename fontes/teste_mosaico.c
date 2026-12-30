@@ -139,6 +139,9 @@ static void bcMenuClassico(void) {classico++;}
 #define txt_desenhar_tom(...) ((void)0)
 #define anim_mistura(a,b,t) ((a)+((b)-(a))*(t))
 int  bc_gomo_vale(void) {return 1;}
+void bc_fundo_ler(GfxRect r) {(void)r;}
+float ajustes_vidro_opacidade(void) {return .78f;}
+void bc_bolha(GfxRect r,const float *c,float a) {(void)r;(void)c;(void)a;}
 void bc_gomo(float a,float b,float c,float d,float e,float f,float g,const float *h,float i,float j) {(void)a;(void)b;(void)c;(void)d;(void)e;(void)f;(void)g;(void)h;(void)i;(void)j;}
 #include "flutuante.inc"
 static void key(int type,int sym) {SDL_Event e={type,{{sym},0}};if(!sobreEvento(&e)) bcEvento(&e);}
@@ -267,8 +270,11 @@ int main(void) {
  if(fl.id[0]) { toque(SDLK_RETURN);key(SDL_KEYDOWN,SDLK_RIGHT);toque(SDLK_RETURN);assert(pedidoAbrir && !pedidoTocar && !fl.aberto);pedidoAbrir=0;segura();
   toque(SDLK_RETURN);toque(SDLK_RETURN);assert(pedidoTocar && !pedidoAbrir && !fl.aberto);pedidoTocar=0;segura();
   fl.foco=FL_LISTA;toque(SDLK_RETURN);assert(fl.aberto && salvo==!antes);toque(SDLK_RETURN);assert(salvo==antes); }
- fl.foco=FL_CATEGORIAS;toque(SDLK_RETURN);assert(di.sub && rt.lista[di.foco]==bc.tema+1);for(int i=0;i<40;i++){key(SDL_KEYDOWN,SDLK_UP);key(SDL_KEYDOWN,SDLK_RIGHT);draw();}
- assert(di.foco==rt.n-1);{int quer=rt.lista[di.foco]-1;toque(SDLK_RETURN);assert(!fl.aberto && bc.ativo && bc.tema==quer);}
+ fl.foco=FL_CATEGORIAS;toque(SDLK_RETURN);assert(diRoleta() && diTema()==bc.tema);key(SDL_KEYDOWN,SDLK_DOWN);assert(di.nivel);key(SDL_KEYDOWN,SDLK_UP);assert(!di.nivel && di.sub);
+ for(int i=0;i<rt.n*2+1;i++){int a=diTema();key(SDL_KEYDOWN,SDLK_LEFT);draw();assert(diTema()!=a && fl.foco==FL_CATEGORIAS);}
+ { int quer=0,tipo=rt.tipo;key(SDL_KEYDOWN,SDLK_DOWN);for(int k=0;k<3;k++){key(SDL_KEYDOWN,SDLK_RIGHT);draw();assert(bcTemaVale(diTema(),rt.tipo));}assert(rt.tipo==tipo);(void)quer;key(SDL_KEYDOWN,SDLK_UP);
+   toque(SDLK_AC_BACK);assert(!di.sub && !di.nivel && fl.aberto);toque(SDLK_RETURN);assert(diRoleta());key(SDL_KEYDOWN,SDLK_RIGHT); }
+ {int quer=diTema();toque(SDLK_RETURN);assert(!fl.aberto && bc.ativo && bc.tema==quer);}
  for(int i=0;i<200;i++)draw();segura();fl.foco=FL_SORTEAR;toque(SDLK_RETURN);assert(di.sub && di.foco==bcGosto.tipo);while(di.foco<2)key(SDL_KEYDOWN,SDLK_LEFT);
  toque(SDLK_RETURN);assert(so.fase==1 && bcGosto.tipo==2 && !fl.aberto);toque(SDLK_AC_BACK); }
  segurar=0;fl.disco=0;

@@ -219,7 +219,11 @@ static void flPublicar(int i,int tocar) {
   if(tocar) pedidoTocar=1; else pedidoAbrir=1;
 }
 enum { FL_FICHA=FL_N };
-static struct { int sub, foco, visto, tecla, giro; float a, va, pos, vpos, fa[BC_NTEMA+1], texto; } di;
+static struct {
+  int sub, foco, visto, tecla, giro, dono, nivel, lado;   // dono = de quem é o anel de fora; nivel 1 = a bolha, na roleta
+  float a, va, pos, vpos, fa[4], texto, luz, vLuz, brilho, hub;
+  char g[96], p[128], ag[96], ap[128];                     // o que a bolha diz e o que ela dizia
+} di;
 static void diOk(void);
 static void diAndar(int dx,int dy);
 static void diAtualizar(float dt);
@@ -295,7 +299,7 @@ static int sobreEvento(const SDL_Event *e) {
   }
   if(!desce) return 1;
   if(bcTeclaVoltar(k)) {
-    if(fl.aberto) { if(fl.disco && di.sub && fl.espera<0) di.sub=0; else flFechar(); }
+    if(fl.aberto) { if(fl.disco && di.sub && fl.espera<0) di.sub=di.nivel=0; else flFechar(); }
     else { if(!rt.aplicado && bc.ativo) rtAplicar(); rt.aberto=0; }
     return 1;
   }

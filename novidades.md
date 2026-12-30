@@ -1,3 +1,5 @@
+- Menu em disco com bolha de vidro no centro e opções translúcidas
+- Em Categorias, a roleta abre em volta do próprio disco
 - A busca dos Ajustes abre com um teclado do próprio app
 - Novo Menu em disco ao segurar OK, em Ajustes, na opção Ao segurar OK
 - A seleção do menu do topo fica no centro do nome

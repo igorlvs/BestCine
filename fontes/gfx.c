@@ -4430,6 +4430,8 @@ static const char *BC_FS_GOMO = BC_FS_INI
   "uniform vec4 uV;\n"      // cor
   "uniform vec2 uO;\n"      // centro do disco em relacao ao meio da caixa
   "uniform float uE;\n"     // pixels da tela por pixel do layout
+  "uniform float uF;\n"     // 1 = ha fundo desfocado para mostrar atraves
+  "uniform sampler2D uTex;\n"
   "void main(){\n"
   "  vec2 p = vP - uO;\n"
   "  float ro = length(p), cs = cos(uB.w), sn = sin(uB.w);\n"
@@ -4440,8 +4442,12 @@ static const char *BC_FS_GOMO = BC_FS_INI
   "  float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uC.x;\n"
   "  float cov = 1.0 - smoothstep(-.7, .7, d);\n"
   "  float y = clamp((ro - uB.x) / (uB.y - uB.x), 0.0, 1.0);\n"
-  "  vec3 c = uV.rgb + vec3(.05) * y;\n"
-  "  float a = max(cov * uV.a, exp(-max(d, 0.0) * .10 / uE) * .20 * (1.0 - cov));\n"
+  "  vec3 c = uV.rgb + vec3(.07) * (y - .3);\n"
+  "  float al = uV.a;\n"
+  "  if (uF > .5) { vec3 f = texture2D(uTex, vT).rgb; f = mix(vec3(dot(f, vec3(.3, .6, .1))), f, 1.35); c = mix(f * 1.7 + .13 * c, c, al); al = 1.0; }\n"
+  // o corte do vidro: um fio de luz por dentro, mais forte na borda de fora
+  "  c = mix(c, vec3(.93, .96, 1.0), smoothstep(-2.6 * uE, -.9 * uE, d) * (.20 + .34 * y));\n"
+  "  float a = max(cov * al, exp(-max(d, 0.0) * .10 / uE) * .20 * (1.0 - cov));\n"
   "  c = mix(vec3(0.0), c, cov);\n"
   "  if (abs(uC.y) > .004) {\n"
   "    float x = fract(atan((y - .5) * 1.4, th / uB.z) * 0.15915494 * 2.0 + uC.z);\n"
@@ -4455,9 +4461,43 @@ static const char *BC_FS_GOMO = BC_FS_INI
   "  }\n"
   "  gl_FragColor = vec4(c, clamp(a, 0.0, 1.0) * uC.w);\n"
   "}\n";
+// A BOLHA do meio: o fundo passa por ela, entorta perto da borda e a luz bate
+// no alto e volta no pe. Capsula quando a largura passa da altura.
+static const char *BC_FS_BOLHA = BC_FS_INI
+  "uniform vec4 uB;\n"      // meia largura, meia altura, giro, alfa
+  "uniform vec4 uV;\n"      // tinta
+  "uniform vec2 uP;\n"      // 1 / tela
+  "uniform float uF;\n"
+  "uniform sampler2D uTex;\n"
+  "void main(){\n"
+  "  vec2 v = vec2(vP.x - clamp(vP.x, uB.y - uB.x, uB.x - uB.y), vP.y);\n"
+  "  float l = length(v), ro = l / uB.y, d = l - uB.y;\n"
+  "  vec2 n = v / max(l, .001);\n"
+  "  float cov = 1.0 - smoothstep(-.8, .8, d), bo = smoothstep(.60, 1.0, ro);\n"
+  "  vec3 c = uV.rgb; float al = uV.a * (1.0 - .45 * bo);\n"
+  "  if (uF > .5) {\n"
+  "    vec2 o = n * uB.y * (.62 * bo * bo - .16 * ro);\n"
+  "    c = mix(texture2D(uTex, clamp(vT - vec2(o.x, -o.y) * uP, 0.0, 1.0)).rgb * (1.55 + .5 * bo), c, al * .62); al = mix(.60, .92, bo);\n"
+  "  }\n"
+  "  float alto = dot(n, vec2(-.53, -.85)), pe = dot(n, vec2(.53, .85));\n"
+  "  float faixa = smoothstep(.76, .90, ro) * (1.0 - smoothstep(.92, .985, ro));\n"
+  "  vec2 b = (v / uB.y - vec2(-.30, -.60)) * mat2(.86, -.50, .50, .86) * vec2(2.3, 5.2);\n"
+  "  float luz = faixa * (.62 * smoothstep(.45, 1.0, alto) + .26 * smoothstep(.62, 1.0, pe));\n"
+  "  luz += .20 * exp(-dot(b, b)) + .07 * bo;\n"
+  "  luz += smoothstep(-2.8, -1.1, d) * (.34 + .46 * smoothstep(-.2, 1.0, alto) + .20 * smoothstep(.3, 1.0, pe));\n"
+  "  luz = clamp(luz, 0.0, .92);\n"
+  // a pelicula de sabao: cor so na beirada, girando devagar
+  "  float x = fract(atan(n.y, n.x) * .31830989 + ro * .7 + uB.z), fi = bo * bo * bo * .20;\n"
+  "  float a = max(al, max(luz, fi));\n"
+  "  c = mix(c, pal(x), fi / max(a, .01) * smoothstep(0.0, .16, x) * (1.0 - smoothstep(.84, 1.0, x)));\n"
+  "  c = mix(c, vec3(.96, .98, 1.0), luz / max(a, .01));\n"
+  "  float so = exp(-max(d, 0.0) * .10) * .20 * (1.0 - cov);\n"
+  "  gl_FragColor = vec4(mix(vec3(0.0), c, cov), max(a * cov, so) * uB.w);\n"
+  "}\n";
 typedef struct { GLuint p; int falhou; GLint r, s, tela, b, c, v, o, tex; } BcProg;
-static BcProg bcIris, bcRoda, bcGomo;
-static GLint bcGomoE;
+static BcProg bcIris, bcRoda, bcGomo, bcBolha;
+static GLint bcGomoE, bcGomoF, bcBolhaF, bcBolhaP;
+static GLuint bcFundo;   // o fundo desfocado que o disco inteiro divide neste quadro
 static int bcProgMontar(BcProg *g, const char *fs) {
   GLint ok = 0;
   if (g->p) return 1;
@@ -4526,7 +4566,8 @@ void bcEfeitosEncerrar(void) {
   if (bcIris.p) glDeleteProgram(bcIris.p);
   if (bcRoda.p) glDeleteProgram(bcRoda.p);
   if (bcGomo.p) glDeleteProgram(bcGomo.p);
-  memset(&bcIris, 0, sizeof bcIris); memset(&bcRoda, 0, sizeof bcRoda); memset(&bcGomo, 0, sizeof bcGomo);
+  if (bcBolha.p) glDeleteProgram(bcBolha.p);
+  memset(&bcIris, 0, sizeof bcIris); memset(&bcRoda, 0, sizeof bcRoda); memset(&bcGomo, 0, sizeof bcGomo); memset(&bcBolha, 0, sizeof bcBolha); bcGomoE = bcGomoF = bcBolhaF = bcBolhaP = 0; bcFundo = 0;
 }
 // 1 quando o foco ficou com a borda arco-iris; 0 = quem chama desenha a dele.
 int bc_iris_foco(GfxRect r, float raio, float esp, float a) {
@@ -4538,6 +4579,33 @@ int bc_iris_foco(GfxRect r, float raio, float esp, float a) {
 float bc_vidro_tinta(void) {
   static const float F[3] = { 1.0f, 0.50f, 0.80f };
   return F[ajustes_vidro_tipo()];
+}
+// O fundo desfocado atras de `q` (ja na tela); 0 = o aparelho pede vidro chapado.
+static GLuint bcVerFundo(GfxRect q) {
+  if (!ajustes_vidro() || !ajustes_vidro_fosco() || miniAtiva || snapAtivo || gfx_opacidade_grupo <= 0.999f ||
+      ajustes_vidro_qualidade() == 1 || (vidroDegradou && ajustes_vidro_qualidade() == 0) || !vidroPronto()) return 0;
+  gfx_ambiente_descarregar();
+  return vidroFonte(q);
+}
+// Uma captura so para o disco inteiro: gomos, roleta e bolha leem dela.
+void bc_fundo_ler(GfxRect r) { bcLevar(&r); bcFundo = bcVerFundo(r); }
+static void bcPorFundo(void) {
+  if (bcFundo) { glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, bcFundo); texAtual = bcFundo; }
+}
+void bc_bolha(GfxRect r, const float cor[4], float a) {
+  float w = r.w, h = r.h, e, m = 26.0f;
+  if (a <= .004f || r.h < 2.0f || !bcProgMontar(&bcBolha, BC_FS_BOLHA)) { gfx_cor(r, .5f, cor[0], cor[1], cor[2], .9f * a); return; }
+  r.x -= m; r.y -= m; r.w += 2.0f * m; r.h += 2.0f * m;
+  e = bcLevar(&r);
+  bcUsar(&bcBolha, r);
+  if (!bcBolhaF) { bcBolhaF = glGetUniformLocation(bcBolha.p, "uF") + 1; bcBolhaP = glGetUniformLocation(bcBolha.p, "uP") + 1; }
+  glUniform1f(bcBolhaF - 1, bcFundo ? 1.0f : 0.0f);
+  glUniform2f(bcBolhaP - 1, 1.0f / uTelaW, 1.0f / uTelaH);
+  glUniform4f(bcBolha.b, w * .5f * e, h * .5f * e, ajustes_animacoes_reduzidas() ? .12f : (float)(SDL_GetTicks() % 26000u) / 26000.0f, a * gfx_opacidade_grupo);
+  glUniform4f(bcBolha.v, cor[0], cor[1], cor[2], cor[3]);
+  glUniform1i(bcBolha.tex, 0);
+  bcPorFundo();
+  bcFaixa(&bcBolha, 0, 0, 1, 1);
 }
 // A RODA: gomos de vidro entre r0 e r1 em volta de (cx, cy), um a cada `passo`
 // radianos a partir de `giro` (0 = no alto). O gomo do alto salta e acende.
@@ -4553,11 +4621,7 @@ void bc_roda(float cx, float cy, float r0, float r1, float passo, float giro, fl
   if (t.h <= 0.0f) return;
   q = t; ocy = cy - (t.y + t.h * 0.5f);
   e = bcLevar(&q);
-  if (ajustes_vidro() && ajustes_vidro_fosco() && !miniAtiva && !snapAtivo && gfx_opacidade_grupo > 0.999f &&
-      ajustes_vidro_qualidade() != 1 && !(vidroDegradou && ajustes_vidro_qualidade() == 0) && vidroPronto()) {
-    gfx_ambiente_descarregar();
-    fonte = vidroFonte(q);
-  }
+  fonte = bcVerFundo(q);
   bcUsar(&bcRoda, q);
   glUniform4f(bcRoda.b, r0 * e, r1 * e, passo, giro);
   glUniform4f(bcRoda.c, salto * e, ajustes_vidro_iris() == 2 ? 0.0f : 1.0f, fonte ? 1.0f : 0.0f, a * gfx_opacidade_grupo);
@@ -4590,7 +4654,10 @@ void bc_gomo(float cx, float cy, float r0, float r1, float ang, float meia, floa
     e = bcLevar(&q);
     if (q.x >= uTelaW || q.y >= uTelaH || q.x + q.w <= 0.0f || q.y + q.h <= 0.0f) return;
     bcUsar(&bcGomo, q);
-    if (!bcGomoE) bcGomoE = glGetUniformLocation(bcGomo.p, "uE") + 1;
+    if (!bcGomoE) { bcGomoE = glGetUniformLocation(bcGomo.p, "uE") + 1; bcGomoF = glGetUniformLocation(bcGomo.p, "uF") + 1; }
+    glUniform1f(bcGomoF - 1, bcFundo ? 1.0f : 0.0f);
+    glUniform1i(bcGomo.tex, 0);
+    bcPorFundo();
     glUniform1f(bcGomoE - 1, e);
     glUniform2f(bcGomo.o, (cx - mx) * e, (cy - my) * e); }
   while (ang > 3.1415927f) ang -= 6.2831853f;
