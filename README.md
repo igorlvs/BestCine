@@ -96,6 +96,12 @@ A partir da 1.1.39.1, o app procura versões novas neste repositório quando abr
 
 SHA-256 do APK: `1aeb333281445a0bbf1fa70ebf6b4e9f536ad0b3cfc849a1c8a1881e7118aae7`
 
+## No celular
+
+O Prisma também tem uma versão própria para celulares com Android 7 ou mais recente: Mosaico, TV ao vivo dividida em duas partes e menu flutuante, tudo refeito para o toque. As atualizações dela são separadas das da TV.
+
+[Baixar o APK para celular](https://github.com/igorlvs/BestCine/releases/download/celular-v1.1.40.1/BestCine-Prisma-1.1.40.1-android-celular.apk) &nbsp;&nbsp; [Novidades](novidades-celular.md) &nbsp;&nbsp; [Código](celular/)
+
 ## Para quem quer montar
 
 <details>
