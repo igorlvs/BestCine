@@ -8,7 +8,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization as ser
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-FONTES=('guia.c','home.c','menu.c','perfil.c','perfilsel.c','botoes.c','gfx.c','ajustes.c','agendaui.c','detail.c','reacao.c','ctxmenu.c','ctxlista.c','atualizacao.c','notasfontes.c','formato.c')
+FONTES=('guia.c','home.c','menu.c','perfil.c','perfilsel.c','botoes.c','gfx.c','ajustes.c','agendaui.c','detail.c','reacao.c','ctxmenu.c','ctxlista.c','atualizacao.c','notasfontes.c','formato.c','spotlight.c')
 
 # O ícone e a faixa da TV são achados pelo conteúdo, porque o nome deles muda a cada APK.
 MARCA={'15460a8cee0b5381d04e8d515d465e426ebfbc376450e30827de3fe8eefec7fd':'icone.png','f3f14b352dd47aa9c125dad415dcddb54f251f135778994c53f68f20624f8fed':'faixa.png','0bfc6232fd75db6178b460b4224343a357e87d1391cf3bf26545a7c82bb91da2':'icone-ajustes.png'}
@@ -151,7 +151,7 @@ with tempfile.TemporaryDirectory() as temp, zipfile.ZipFile(apk) as z:
             new={s.name for s in elf.get_section_by_name('.dynsym').iter_symbols() if s.name.startswith('guia_') and s['st_shndx']!='SHN_UNDEF'}
             assert exports==new, exports^new
             ui={s.name for s in elf.get_section_by_name('.dynsym').iter_symbols() if s['st_shndx']!='SHN_UNDEF'}
-            needed={'home_evento','home_desenhar','menu_evento','perfilsel_desenhar','perfil_desenhar','botao_superficie','gfx_chrome','ajustes_menu_topo','agendaui_desenhar','agendaui_evento','detail_desenhar','detail_evento','reacao_evento','reacao_detalhe_dica','ctx_abrir','ctx_evento','ctx_atualizar','ctx_desenhar','ctxlista_tomar','__vsnprintf_chk','atualizacao_verificar','atualizacao_mostrar_se_houver','atualizacao_abrir','atualizacao_evento','atualizacao_desenhar','nf_texto','nf_norm100'}
+            needed={'spot_abrir_ajustes','spot_evento','spot_desenhar','home_evento','home_desenhar','menu_evento','perfilsel_desenhar','perfil_desenhar','botao_superficie','gfx_chrome','ajustes_menu_topo','agendaui_desenhar','agendaui_evento','detail_desenhar','detail_evento','reacao_evento','reacao_detalhe_dica','ctx_abrir','ctx_evento','ctx_atualizar','ctx_desenhar','ctxlista_tomar','__vsnprintf_chk','atualizacao_verificar','atualizacao_mostrar_se_houver','atualizacao_abrir','atualizacao_evento','atualizacao_desenhar','nf_texto','nf_norm100'}
             assert needed<=ui, needed-ui
             assert needed<=imports, needed-imports
             print(abi,'UI',len(ui),'símbolos,',len(ui & imports),'referenciados pelo núcleo')

@@ -1,3 +1,4 @@
+- A busca dos Ajustes abre com um teclado do próprio app
 - Novo Menu em disco ao segurar OK, em Ajustes, na opção Ao segurar OK
 - A seleção do menu do topo fica no centro do nome
 - A escolha entre filmes e séries não some mais na roleta
@@ -11,4 +12,4 @@ Para TV Box, Mi Box, Fire TV e Google TV: TCL (C6K+), Philips, Sony, Philco, Xia
 
 Quem tem a 1.1.38 ou a edição Vidro pode instalar por cima e manter os dados. Essa primeira instalação é manual, e as próximas chegam pelo aviso no app.
 
-Testado em um celular Android com a tela em 1920 × 1080: perfis, menu do topo, roleta, Menu em disco na tela inicial e no Mosaico, e prévia de canal ao vivo. As correções ainda não foram conferidas em um Fire TV Stick. A atualização de uma edição para a seguinte só poderá ser testada quando sair a próxima.
+Testado em um celular Android com a tela em 1920 × 1080: perfis, menu do topo, roleta, Menu em disco na tela inicial e no Mosaico, e prévia de canal ao vivo. A busca dos Ajustes foi testada em uma cópia do app forçada a se comportar como na TV. As correções ainda não foram conferidas em um Fire TV Stick. A atualização de uma edição para a seguinte só poderá ser testada quando sair a próxima.

@@ -7,11 +7,11 @@
 <p align="center">TCL (C6K+), Philips, Sony, Philco, Xiaomi, Chromecast e outras com Android TV</p>
 
 <p align="center">
-  <a href="https://github.com/igorlvs/BestCine/raw/main/BestCine-Prisma-1.1.39.1-android-tv.apk"><img src="capturas/baixar.png" alt="Baixar o APK para TV Box, Mi Box, Fire TV e Google TV" width="260"></a>
+  <a href="https://github.com/igorlvs/BestCine/raw/main/BestCine-Prisma-1.1.39.2-android-tv.apk"><img src="capturas/baixar.png" alt="Baixar o APK para TV Box, Mi Box, Fire TV e Google TV" width="260"></a>
 </p>
 
 <p align="center">
-  Versão 1.1.39.1. Um APK só para 32 e 64 bits, com Android 7 ou mais recente.<br>
+  Versão 1.1.39.2. Um APK só para 32 e 64 bits, com Android 7 ou mais recente.<br>
   <a href="#instalar">Como instalar</a> &nbsp;&nbsp; <a href="#no-controle-remoto">Controle remoto</a> &nbsp;&nbsp; <a href="#para-quem-quer-montar">Código e montagem</a>
 </p>
 
@@ -86,7 +86,7 @@ O provedor pode contar a prévia de um canal como reprodução.
 
 ## Instalar
 
-1. [Baixe o APK](https://github.com/igorlvs/BestCine/raw/main/BestCine-Prisma-1.1.39.1-android-tv.apk) e abra o arquivo no aparelho.
+1. [Baixe o APK](https://github.com/igorlvs/BestCine/raw/main/BestCine-Prisma-1.1.39.2-android-tv.apk) e abra o arquivo no aparelho.
 2. Autorize a instalação de fontes desconhecidas, se o sistema pedir.
 3. Entre com a sua conta.
 
@@ -94,16 +94,16 @@ Quem já usa a edição Vidro pode instalar por cima e manter os dados. O Prisma
 
 A partir da 1.1.39.1, o app procura versões novas neste repositório quando abre e avisa na TV. Você também pode procurar em Ajustes, no botão Procurar atualização. Quem tem a 1.1.38 precisa instalar esta versão à mão uma vez.
 
-SHA-256 do APK: `54ad04621e3ee8e475575a91463e6d893302b68f28b621e5e5095cf5462189f6`
+SHA-256 do APK: `f65c288350dffd9c7bd7e9abe3b9dea59c33c5aa4648750c3c2ade22c9e9913b`
 
 ## Para quem quer montar
 
 <details>
 <summary>O que foi testado</summary>
 
-Em um celular Android, por adb, com a tela em 1920 × 1080: fundo dos perfis, seleção do menu do topo nos nove itens, roleta com a troca de filmes e séries, Menu em disco na tela inicial e no Mosaico, abertura da ficha pelo disco e prévia de um canal ao vivo.
+Em um celular Android, por adb, com a tela em 1920 × 1080: fundo dos perfis, seleção do menu do topo nos nove itens, roleta com a troca de filmes e séries, Menu em disco na tela inicial e no Mosaico, abertura da ficha pelo disco e prévia de um canal ao vivo. A busca dos Ajustes foi testada em uma cópia do app forçada a se comportar como na TV: a grade de letras abre, digita e leva aos resultados.
 
-Assistir, Minha lista, Nota e Já vi, nos menus de segurar OK, passaram nos testes automáticos, mas não foram confirmados até o fim no aparelho, para não mexer na conta usada. As correções da 1.1.39.1 ainda não foram conferidas em um Fire TV Stick, e a atualização de uma edição para a seguinte só poderá ser testada quando sair a próxima.
+Assistir, Minha lista, Nota e Já vi, nos menus de segurar OK, passaram nos testes automáticos, mas não foram confirmados até o fim no aparelho, para não mexer na conta usada. As correções da 1.1.39.1 e da 1.1.39.2 ainda não foram conferidas em um Fire TV Stick, e a atualização de uma edição para a seguinte só poderá ser testada quando sair a próxima.
 
 </details>
 
