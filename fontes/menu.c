@@ -1929,7 +1929,9 @@ static void topoDesenhar(void) {
   // trilha (CHIP_D = TAB_PILL_H); em foco ganha o aro claro.
   fAv = focos ? animFoco[MENU_RODAPE] : 0.0f;
   tvAvatar((GfxRect){ gAv.x + TOPO_TRILHA, gAv.y + TOPO_TRILHA, TOPO_PILULA_H, TOPO_PILULA_H }, a);
-  if (fAv > 0.01f) gfx_vidro_borda((GfxRect){ gAv.x, gAv.y, gAv.w, gAv.h }, gAv.raio / gAv.h, .75f * fAv * a);
+  if (fAv > 0.01f && !bc_iris_foco((GfxRect){ gAv.x - TK(1.5f), gAv.y - TK(1.5f), gAv.w + TK(3.0f), gAv.h + TK(3.0f) },
+                                  (gAv.raio + TK(1.5f)) / (gAv.h + TK(3.0f)), TK(3.6f), fAv * a))
+    gfx_anel((GfxRect){ gAv.x, gAv.y, gAv.w, gAv.h }, gAv.raio / gAv.h, 2, 1, 1, 1, .86f * fAv * a);
   if (ponteiro_ativo() && a > 0.5f) ponteiro_alvo(gAv.x, gAv.y, gAv.w, gAv.h, ponteiroLinha, NULL, MENU_RODAPE, 0);
   gfx_recorte(g.x, g.y, g.w, g.h);
   // As capsulas por BAIXO dos rotulos: selecao, e o foco por cima dela.

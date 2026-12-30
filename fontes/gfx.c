@@ -4461,42 +4461,26 @@ static const char *BC_FS_GOMO = BC_FS_INI
   "  }\n"
   "  gl_FragColor = vec4(c, clamp(a, 0.0, 1.0) * uC.w);\n"
   "}\n";
-// A BOLHA do meio: o fundo passa por ela, entorta perto da borda e a luz bate
-// no alto e volta no pe. Capsula quando a largura passa da altura.
+// A BOLHA do meio: vidro liso, sem brilho nem cor. So o fundo desfocado e um
+// fio na beirada. Capsula quando a largura passa da altura.
 static const char *BC_FS_BOLHA = BC_FS_INI
-  "uniform vec4 uB;\n"      // meia largura, meia altura, giro, alfa
+  "uniform vec4 uB;\n"      // meia largura, meia altura, -, alfa
   "uniform vec4 uV;\n"      // tinta
-  "uniform vec2 uP;\n"      // 1 / tela
   "uniform float uF;\n"
   "uniform sampler2D uTex;\n"
   "void main(){\n"
   "  vec2 v = vec2(vP.x - clamp(vP.x, uB.y - uB.x, uB.x - uB.y), vP.y);\n"
-  "  float l = length(v), ro = l / uB.y, d = l - uB.y;\n"
-  "  vec2 n = v / max(l, .001);\n"
-  "  float cov = 1.0 - smoothstep(-.8, .8, d), bo = smoothstep(.60, 1.0, ro);\n"
-  "  vec3 c = uV.rgb; float al = uV.a * (1.0 - .45 * bo);\n"
-  "  if (uF > .5) {\n"
-  "    vec2 o = n * uB.y * (.62 * bo * bo - .16 * ro);\n"
-  "    c = mix(texture2D(uTex, clamp(vT - vec2(o.x, -o.y) * uP, 0.0, 1.0)).rgb * (1.55 + .5 * bo), c, al * .62); al = mix(.60, .92, bo);\n"
-  "  }\n"
-  "  float alto = dot(n, vec2(-.53, -.85)), pe = dot(n, vec2(.53, .85));\n"
-  "  float faixa = smoothstep(.76, .90, ro) * (1.0 - smoothstep(.92, .985, ro));\n"
-  "  vec2 b = (v / uB.y - vec2(-.30, -.60)) * mat2(.86, -.50, .50, .86) * vec2(2.3, 5.2);\n"
-  "  float luz = faixa * (.62 * smoothstep(.45, 1.0, alto) + .26 * smoothstep(.62, 1.0, pe));\n"
-  "  luz += .20 * exp(-dot(b, b)) + .07 * bo;\n"
-  "  luz += smoothstep(-2.8, -1.1, d) * (.34 + .46 * smoothstep(-.2, 1.0, alto) + .20 * smoothstep(.3, 1.0, pe));\n"
-  "  luz = clamp(luz, 0.0, .92);\n"
-  // a pelicula de sabao: cor so na beirada, girando devagar
-  "  float x = fract(atan(n.y, n.x) * .31830989 + ro * .7 + uB.z), fi = bo * bo * bo * .20;\n"
-  "  float a = max(al, max(luz, fi));\n"
-  "  c = mix(c, pal(x), fi / max(a, .01) * smoothstep(0.0, .16, x) * (1.0 - smoothstep(.84, 1.0, x)));\n"
-  "  c = mix(c, vec3(.96, .98, 1.0), luz / max(a, .01));\n"
-  "  float so = exp(-max(d, 0.0) * .10) * .20 * (1.0 - cov);\n"
-  "  gl_FragColor = vec4(mix(vec3(0.0), c, cov), max(a * cov, so) * uB.w);\n"
+  "  float d = length(v) - uB.y, cov = 1.0 - smoothstep(-.8, .8, d), al = uV.a;\n"
+  "  vec3 c = uV.rgb;\n"
+  "  if (uF > .5) { c = mix(texture2D(uTex, vT).rgb * 1.15, c, al); al = .80; }\n"
+  // so um fio claro na beirada
+  "  float fio = smoothstep(-2.4, -1.2, d) * .20;\n"
+  "  c = mix(c, vec3(.92, .95, 1.0), fio); al = mix(al, 1.0, fio);\n"
+  "  gl_FragColor = vec4(c, al * cov * uB.w);\n"
   "}\n";
 typedef struct { GLuint p; int falhou; GLint r, s, tela, b, c, v, o, tex; } BcProg;
 static BcProg bcIris, bcRoda, bcGomo, bcBolha;
-static GLint bcGomoE, bcGomoF, bcBolhaF, bcBolhaP;
+static GLint bcGomoE, bcGomoF, bcBolhaF;
 static GLuint bcFundo;   // o fundo desfocado que o disco inteiro divide neste quadro
 static int bcProgMontar(BcProg *g, const char *fs) {
   GLint ok = 0;
@@ -4567,7 +4551,7 @@ void bcEfeitosEncerrar(void) {
   if (bcRoda.p) glDeleteProgram(bcRoda.p);
   if (bcGomo.p) glDeleteProgram(bcGomo.p);
   if (bcBolha.p) glDeleteProgram(bcBolha.p);
-  memset(&bcIris, 0, sizeof bcIris); memset(&bcRoda, 0, sizeof bcRoda); memset(&bcGomo, 0, sizeof bcGomo); memset(&bcBolha, 0, sizeof bcBolha); bcGomoE = bcGomoF = bcBolhaF = bcBolhaP = 0; bcFundo = 0;
+  memset(&bcIris, 0, sizeof bcIris); memset(&bcRoda, 0, sizeof bcRoda); memset(&bcGomo, 0, sizeof bcGomo); memset(&bcBolha, 0, sizeof bcBolha); bcGomoE = bcGomoF = bcBolhaF = 0; bcFundo = 0;
 }
 // 1 quando o foco ficou com a borda arco-iris; 0 = quem chama desenha a dele.
 int bc_iris_foco(GfxRect r, float raio, float esp, float a) {
@@ -4598,10 +4582,9 @@ void bc_bolha(GfxRect r, const float cor[4], float a) {
   r.x -= m; r.y -= m; r.w += 2.0f * m; r.h += 2.0f * m;
   e = bcLevar(&r);
   bcUsar(&bcBolha, r);
-  if (!bcBolhaF) { bcBolhaF = glGetUniformLocation(bcBolha.p, "uF") + 1; bcBolhaP = glGetUniformLocation(bcBolha.p, "uP") + 1; }
+  if (!bcBolhaF) bcBolhaF = glGetUniformLocation(bcBolha.p, "uF") + 1;
   glUniform1f(bcBolhaF - 1, bcFundo ? 1.0f : 0.0f);
-  glUniform2f(bcBolhaP - 1, 1.0f / uTelaW, 1.0f / uTelaH);
-  glUniform4f(bcBolha.b, w * .5f * e, h * .5f * e, ajustes_animacoes_reduzidas() ? .12f : (float)(SDL_GetTicks() % 26000u) / 26000.0f, a * gfx_opacidade_grupo);
+  glUniform4f(bcBolha.b, w * .5f * e, h * .5f * e, 0.0f, a * gfx_opacidade_grupo);
   glUniform4f(bcBolha.v, cor[0], cor[1], cor[2], cor[3]);
   glUniform1i(bcBolha.tex, 0);
   bcPorFundo();

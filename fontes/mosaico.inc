@@ -503,6 +503,7 @@ static void bcArtes(void) {
   tex_pedido_fora(0);
 }
 int bc_iris_foco(GfxRect r, float raio, float esp, float a);
+static float bcDiscoAbre(void);   // flutuante.inc: o Menu em disco cobre a bolha em foco
 static void bcBolha(int l,int c) {
   int sel=!l && !c, foco=sel, trilha=bcTrilha(l), col=bc.col+c, simples=bcSimples();
   BcFilme *f=bcFilme(trilha,col);
@@ -544,7 +545,7 @@ static void bcBolha(int l,int c) {
     bcPublicar(r,0);
     if(!simples) {
       GfxRect halo=bcCirculo(x,y,470*u);
-      gfx_luz_canto(halo,0,235*u,235*u,235*u,.59f,.79f,1,(.26f+.16f*bc.tamanho)*ent);
+      gfx_luz_canto(halo,0,235*u,235*u,235*u,.59f,.79f,1,(.26f+.16f*bc.tamanho)*ent*(1-bcDiscoAbre()));
     }
   }
   if(!tex || f->vida<1) gfx_cor(r,.5f,.12f,.16f,.24f,.92f*a*(1-b*.6f));
@@ -557,7 +558,7 @@ static void bcBolha(int l,int c) {
     gfx_tex_aspect_atual=0;
   } else if(f->falta>24 && b<.6f) bcTexto(TXT_CAPTION,f->titulo,x,y,d*.86f,0,a*(1-b));
   if(sel) {
-    float af=ent*(foco?1:.35f);
+    float af=ent*(foco?1:.35f)*(1-bcDiscoAbre());   // com o disco aberto, o aro e o do gomo
     gfx_anel_fora(r,.5f,2*u,8*u,.035f,.065f,.12f,af);
     { float seg=bc.ok?anim_clamp((SDL_GetTicks()-bc.desde)/(float)NV_HOLD_MS,0,1):0;
       GfxRect g=bcCirculo(x,y,d+22*u);

@@ -1,4 +1,5 @@
-- Menu em disco com bolha de vidro no centro e opções translúcidas
+- Menu em disco com vidro liso e transparente no centro e opções translúcidas
+- A foto do perfil, no alto da tela, mostra quando está selecionada
 - Em Categorias, a roleta abre em volta do próprio disco
 - A busca dos Ajustes abre com um teclado do próprio app
 - Novo Menu em disco ao segurar OK, em Ajustes, na opção Ao segurar OK

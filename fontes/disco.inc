@@ -279,7 +279,7 @@ static void diDesenhar(void) {
     float cor[4]={.040f,.048f,.085f,(vidro?.40f:.92f)*op}, desce=26*u*rola, hub=di.hub*rola;
     GfxRect r={tx-lw*.5f,ty-lh*.5f,lw,lh};
     bc_bolha(r,cor,t);
-    if(hub>.02f && !bc_iris_foco(r,.5f,6*u,hub*t)) gfx_anel(r,.5f,4*u,.93f,.97f,1,.95f*hub*t);
+    if(hub>.02f) gfx_anel(r,.5f,2.5f*u,.93f,.97f,1,.85f*hub*t);
     if(fl.aberto) ponteiro_alvo(r.x,r.y,r.w,r.h,NULL,diToque,-1,0);
     if(k<1) diBolhaTexto(di.ag,di.ap,tx,ty-desce,u,-di.lado*.62f*k,a*anim_clamp(1-k*1.7f,0,1));
     diBolhaTexto(di.g,di.p,tx,ty-desce,u,di.lado*.62f*(1-k),a*anim_clamp(k*1.7f-.7f,0,1));

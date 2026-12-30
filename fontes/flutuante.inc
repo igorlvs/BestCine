@@ -91,6 +91,7 @@ static int flAbrirHome(int indice,int soltar) {
   flMostrar(r,1,soltar);
   return 1;
 }
+static float bcDiscoAbre(void) { return fl.disco?anim_clamp(fl.anim*1.6f,0,1):0; }
 static void flFechar(void) { fl.aberto=0; fl.ok=0; fl.espera=-1; }
 
 // O gênero do título casa com uma categoria da roleta; -1 quando nenhuma serve.

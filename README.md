@@ -7,11 +7,11 @@
 <p align="center">TCL (C6K+), Philips, Sony, Philco, Xiaomi, Chromecast e outras com Android TV</p>
 
 <p align="center">
-  <a href="https://github.com/igorlvs/BestCine/raw/main/BestCine-Prisma-1.1.39.3-android-tv.apk"><img src="capturas/baixar.png" alt="Baixar o APK para TV Box, Mi Box, Fire TV e Google TV" width="260"></a>
+  <a href="https://github.com/igorlvs/BestCine/raw/main/BestCine-Prisma-1.1.39.4-android-tv.apk"><img src="capturas/baixar.png" alt="Baixar o APK para TV Box, Mi Box, Fire TV e Google TV" width="260"></a>
 </p>
 
 <p align="center">
-  Versão 1.1.39.3. Um APK só para 32 e 64 bits, com Android 7 ou mais recente.<br>
+  Versão 1.1.39.4. Um APK só para 32 e 64 bits, com Android 7 ou mais recente.<br>
   <a href="#instalar">Como instalar</a> &nbsp;&nbsp; <a href="#no-controle-remoto">Controle remoto</a> &nbsp;&nbsp; <a href="#para-quem-quer-montar">Código e montagem</a>
 </p>
 
@@ -33,9 +33,9 @@ O menu flutuante nasce em cima da capa. Dali você assiste, guarda na lista, dá
 
 ### Menu em disco
 
-Um segundo desenho para o mesmo menu. No centro há uma bolha de vidro que mostra o fundo e diz o que o OK faz. O gomo em foco cresce, e o OK mostra as opções dele em um anel de fora: assistir ou abrir a ficha, sortear filme ou série. Em Categorias, o disco gira e a roleta inteira abre em volta dele. Para usar, escolha Menu em disco em Ajustes, na opção Ao segurar OK. O menu flutuante continua sendo o padrão.
+Um segundo desenho para o mesmo menu. No centro há um vidro liso, com um fio fino na borda, que mostra o fundo e diz o que o OK faz. O gomo em foco cresce, e o OK mostra as opções dele em um anel de fora: assistir ou abrir a ficha, sortear filme ou série. Em Categorias, o disco gira e a roleta inteira abre em volta dele. Para usar, escolha Menu em disco em Ajustes, na opção Ao segurar OK. O menu flutuante continua sendo o padrão.
 
-<p align="center"><img src="capturas/menu-disco.webp" alt="Menu em disco no Mosaico: bolha de vidro no centro, os gomos em volta e a roleta de categorias no anel de fora" width="100%"></p>
+<p align="center"><img src="capturas/menu-disco.webp" alt="Menu em disco no Mosaico: vidro liso no centro, os gomos em volta e a roleta de categorias no anel de fora" width="100%"></p>
 
 ## Roleta de categorias
 
@@ -76,7 +76,7 @@ O desfoque nas bordas do Mosaico também é opcional e vem desligado. Com anima�
 | --- | --- |
 | Mosaico | As setas andam, OK abre a ficha e Voltar mostra ou esconde o menu. |
 | Menu flutuante | Segure OK para abrir. As setas trocam a ação, OK confirma e Voltar fecha. |
-| Menu em disco | As setas giram a roda. OK abre as opções do gomo ou faz a ação, e Voltar fecha uma camada por vez. Na roleta, os lados giram as categorias, e para baixo entra na bolha para trocar filmes e séries ou sortear. |
+| Menu em disco | As setas giram a roda. OK abre as opções do gomo ou faz a ação, e Voltar fecha uma camada por vez. Na roleta, os lados giram as categorias, e para baixo entra no centro para trocar filmes e séries ou sortear. |
 | Roleta | ← e → giram e OK fica na categoria. ↓ vai ao centro, onde ← e → alternam filmes e séries e OK sorteia. |
 | Nota | ← e → mudam meia estrela, 1 a 5 escolhem direto e OK salva. ↓ leva a Gostei, Mais ou menos e Não gostei. |
 | Guia de TV | A tecla Menu abre o guia. Pare em um canal para ver a prévia, OK abre em tela cheia e OK longo marca como favorito. |
@@ -86,7 +86,7 @@ O provedor pode contar a prévia de um canal como reprodução.
 
 ## Instalar
 
-1. [Baixe o APK](https://github.com/igorlvs/BestCine/raw/main/BestCine-Prisma-1.1.39.3-android-tv.apk) e abra o arquivo no aparelho.
+1. [Baixe o APK](https://github.com/igorlvs/BestCine/raw/main/BestCine-Prisma-1.1.39.4-android-tv.apk) e abra o arquivo no aparelho.
 2. Autorize a instalação de fontes desconhecidas, se o sistema pedir.
 3. Entre com a sua conta.
 
@@ -94,7 +94,7 @@ Quem já usa a edição Vidro pode instalar por cima e manter os dados. O Prisma
 
 A partir da 1.1.39.1, o app procura versões novas neste repositório quando abre e avisa na TV. Você também pode procurar em Ajustes, no botão Procurar atualização. Quem tem a 1.1.38 precisa instalar esta versão à mão uma vez.
 
-SHA-256 do APK: `05e40d1571e60e71d2163a5a785857d73e9eb0d7431642c25313f0dfe44abb97`
+SHA-256 do APK: `1aeb333281445a0bbf1fa70ebf6b4e9f536ad0b3cfc849a1c8a1881e7118aae7`
 
 ## Para quem quer montar
 
@@ -103,7 +103,7 @@ SHA-256 do APK: `05e40d1571e60e71d2163a5a785857d73e9eb0d7431642c25313f0dfe44abb9
 
 Em um celular Android, por adb, com a tela em 1920 × 1080: fundo dos perfis, seleção do menu do topo nos nove itens, roleta com a troca de filmes e séries, Menu em disco na tela inicial e no Mosaico, abertura da ficha pelo disco e prévia de um canal ao vivo. A busca dos Ajustes foi testada em uma cópia do app forçada a se comportar como na TV: a grade de letras abre, digita e leva aos resultados.
 
-Assistir, Minha lista, Nota e Já vi, nos menus de segurar OK, passaram nos testes automáticos, mas não foram confirmados até o fim no aparelho, para não mexer na conta usada. As mudanças da 1.1.39.1 à 1.1.39.3 ainda não foram conferidas em um Fire TV Stick, e a atualização de uma edição para a seguinte só poderá ser testada quando sair a próxima.
+Assistir, Minha lista, Nota e Já vi, nos menus de segurar OK, passaram nos testes automáticos, mas não foram confirmados até o fim no aparelho, para não mexer na conta usada. As mudanças da 1.1.39.1 à 1.1.39.4 ainda não foram conferidas em um Fire TV Stick, e a atualização de uma edição para a seguinte só poderá ser testada quando sair a próxima.
 
 </details>
 
