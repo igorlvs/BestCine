@@ -1,6 +1,6 @@
-"""Monta a edição Vidro a partir do APK Lite universal e do código GPL da versão em base.json."""
+"""Monta o BestCine Prisma a partir do APK Lite universal e do código GPL da versão em base.json."""
 from concurrent.futures import ThreadPoolExecutor
-import copy, json, os, re, sys, tempfile, subprocess, hashlib, zipfile, shutil
+import copy, json, os, re, struct, sys, tempfile, subprocess, hashlib, zipfile, shutil
 from pathlib import Path
 from elftools.elf.elffile import ELFFile
 from datetime import datetime, timedelta, timezone
@@ -9,6 +9,39 @@ from cryptography.hazmat.primitives import hashes, serialization as ser
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 FONTES=('guia.c','home.c','menu.c','perfil.c','perfilsel.c','botoes.c','gfx.c','ajustes.c','agendaui.c','detail.c','reacao.c','ctxmenu.c','ctxlista.c')
+
+# O ícone e a faixa da TV são achados pelo conteúdo, porque o nome deles muda a cada APK.
+MARCA={'15460a8cee0b5381d04e8d515d465e426ebfbc376450e30827de3fe8eefec7fd':'icone.png','f3f14b352dd47aa9c125dad415dcddb54f251f135778994c53f68f20624f8fed':'faixa.png','0bfc6232fd75db6178b460b4224343a357e87d1391cf3bf26545a7c82bb91da2':'icone-ajustes.png'}
+
+def trocar_nome(arsc,de,para):
+    """Troca um texto do resources.arsc por outro de tamanho diferente."""
+    tipo,cab,_=struct.unpack_from('<HHI',arsc,0)
+    assert (tipo,cab)==(2,12)
+    tipo,cab,tam,n,estilos,flags,ini,ini_estilos=struct.unpack_from('<HHIIIIII',arsc,12)
+    assert tipo==1 and flags&256, 'A tabela de textos não é UTF-8'
+    pool=arsc[12:12+tam]
+    posicoes=list(struct.unpack_from(f'<{n}I',pool,cab))
+    velho=bytes([len(de.decode()),len(de)])+de+b'\0'
+    novo=bytes([len(para.decode()),len(para)])+para+b'\0'
+    i=pool.index(velho,ini)
+    assert pool.count(velho)==1 and i-ini in posicoes and max(len(de),len(para))<128
+    fim=ini_estilos or tam
+    ultimo=max(posicoes)+ini
+    p=ultimo+(1 if pool[ultimo]<128 else 2)
+    q=p+(1 if pool[p]<128 else 2)
+    fim_textos=q+(pool[p] if pool[p]<128 else (pool[p]&127)<<8|pool[p+1])+1
+    textos=pool[ini:i]+novo+pool[i+len(velho):max(fim_textos,i+len(velho))]
+    textos+=b'\0'*(-len(textos)%4)
+    dif=len(novo)-len(velho)
+    posicoes=[x+dif if x>i-ini else x for x in posicoes]
+    cresce=len(textos)-(fim-ini)
+    cabeca=bytearray(pool[:ini])
+    struct.pack_into(f'<{n}I',cabeca,cab,*posicoes)
+    struct.pack_into('<I',cabeca,4,tam+cresce)
+    if ini_estilos: struct.pack_into('<I',cabeca,24,ini_estilos+cresce)
+    saida=bytearray(arsc[:12]+cabeca+textos+pool[fim:]+arsc[12+tam:])
+    struct.pack_into('<I',saida,4,len(saida))
+    return bytes(saida)
 
 def run(*args):
     subprocess.run(list(map(str,args)),check=True)
@@ -119,6 +152,7 @@ with tempfile.TemporaryDirectory() as temp, zipfile.ZipFile(apk) as z:
             print(abi, len(new),'funções do guia, vínculo verificado')
         mods[prefix+'libmain.so']=orig
         mods[prefix+'libcore.so']=core
+    trocadas=[]
     with zipfile.ZipFile(raw,'w') as out:
         for i in z.infolist():
             n=i.filename
@@ -126,9 +160,13 @@ with tempfile.TemporaryDirectory() as temp, zipfile.ZipFile(apk) as z:
             data=z.read(i)
             if n in ['AndroidManifest.xml','resources.arsc']:
                 data=data.replace('com.bestcine.tv'.encode('utf-16-le'),'br.bestcine.tvx'.encode('utf-16-le'))
-                if n=='resources.arsc':data=data.replace(b'BestCine TV',b'BC TV Vidro')
+                if n=='resources.arsc':data=trocar_nome(data,b'BestCine TV',b'BestCine Prisma')
+            imagem=MARCA.get(hashlib.sha256(data).hexdigest())
+            if imagem:
+                data=(here/'marca'/imagem).read_bytes(); trocadas.append(imagem)
             out.writestr(copy.copy(i),data)
         for n,p in mods.items():out.write(p,n,zipfile.ZIP_DEFLATED,6)
+    assert sorted(trocadas)==sorted(MARCA.values()), ('O ícone ou a faixa do APK original mudou',trocadas)
     run('zipalign','-f','4',raw,aligned)
     run('java','-jar',signer,'sign','--key',key,'--cert',cert,'--v1-signing-enabled','true','--v4-signing-enabled','false','--out',dest,aligned)
     run('java','-jar',signer,'verify','--verbose',dest)
@@ -136,6 +174,6 @@ with tempfile.TemporaryDirectory() as temp, zipfile.ZipFile(apk) as z:
     with zipfile.ZipFile(dest) as result:
         assert result.testzip() is None
         changes=[n for n in z.namelist() if not n.startswith('META-INF/') and z.read(n)!=result.read(n)]
-        assert len(changes)==4,changes
+        assert len(changes)==7,changes
         print('Alterados:', changes)
     print('SHA256',hashlib.sha256(dest.read_bytes()).hexdigest())

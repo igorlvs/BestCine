@@ -1,5 +1,5 @@
 ---
-name: BestCine TV Vidro
+name: BestCine Prisma
 description: Navegação por controle remoto sobre a arte do catálogo.
 colors:
   gelo: "#EBF7FF"
@@ -51,7 +51,7 @@ components:
     textColor: "{colors.branco}"
 ---
 
-# Design System: BestCine TV Vidro
+# Design System: BestCine Prisma
 
 ## Overview
 **Direção visual — Vidro sobre a tela**
@@ -97,6 +97,7 @@ Use círculos para os filmes do Mosaico, quadrados de cantos arredondados para p
 - **Roleta** — Meia roda de vidro saindo da borda de baixo. A fatia do alto sobe 40 px e fica iridescente, com texto escuro. O miolo sorteia. A categoria só é aplicada depois de 0,6 s sem girar.
 - **Tipos de vidro** — Fosco: desfoque forte e borda fina de luz. Transparente: pouco desfoque, lente nas bordas e aro claro. Desfocado: desfoque liso, sem lente nem brilho.
 - **Borda arco-íris** — Anel que dispersa a luz, com trechos escuros e brilho leve. Por padrão, só no item em foco. Desligada, volta o aro gelo.
+- **Identidade** — O símbolo BC fica em vidro escuro com a borda arco-íris. Na arte de abertura, a tela é o prisma: a luz branca entra de um lado e sai em arco-íris do outro. Use essa imagem uma vez por página.
 - **Ficha do título** — Sinopse e dados em um painel de vidro. O botão em foco usa a cor de realce do usuário, e o nome da ação aparece ao lado.
 - **Nota** — Estrela ao lado de Reproduzir. A folha abre no centro com as cinco estrelas em foco. Depois de salvar, o foco vai para Fechar.
 - **Agenda do mês** — Calendário à esquerda e episódios do dia à direita.

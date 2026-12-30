@@ -1,4 +1,4 @@
-"""Consulta o BestCine TV original e junta as mudanças dele à edição Vidro.
+"""Consulta o BestCine TV original e junta as mudanças dele à edição Prisma.
 
     python atualizar.py              só consulta e escreve o relatório
     python atualizar.py --juntar     também aplica as mudanças nesta pasta
@@ -81,7 +81,7 @@ def relatorio(repo,base,nova,commit,grupos,soltos,trocado):
     linhas+=['## O que o autor registrou','']
     linhas+=[f'- {l}' for l in git(repo,'log','--no-merges','--format=%s',faixa).decode('utf8','replace').splitlines()] or ['- Nada.']
     titulos={'nucleo':'Funcionamento: vem pronto com o APK novo',
-             'vidro':'Telas da edição Vidro: junção com revisão',
+             'vidro':'Telas da edição Prisma: junção com revisão',
              'conferir':'Pode mudar o visual: conferir antes de aceitar'}
     for g,t in titulos.items():
         linhas+=['',f'## {t}','']+([f'- `{a}`' for a in grupos[g]] or ['- Nenhum arquivo.'])
@@ -97,7 +97,7 @@ def main():
     p.add_argument('--juntar',action='store_true',help='aplica as mudanças nesta pasta')
     p.add_argument('--para',help='versão do original (padrão: a mais nova)')
     p.add_argument('--repo',type=Path,help='cópia local do original, para não baixar de novo')
-    p.add_argument('--pasta',type=Path,default=AQUI,help='pasta dos fontes da edição Vidro')
+    p.add_argument('--pasta',type=Path,default=AQUI,help='pasta dos fontes da edição Prisma')
     p.add_argument('--relatorio',type=Path,help='arquivo do relatório (padrão: tela)')
     a=p.parse_args()
     sys.stdout.reconfigure(encoding='utf8')
@@ -120,7 +120,7 @@ def main():
         mesma=commit==base['commit']
         trocado=nova==base['versao'] and sha!=base['apk_sha256']
         if mesma and not trocado:
-            print(f"Nada novo: a versão {nova} do original já é a base da edição Vidro.")
+            print(f"Nada novo: a versão {nova} do original já é a base da edição Prisma.")
             for l in soltos: print('Ainda sem versão publicada:',l)
             return 0
         grupos=separar(repo,base['commit'],commit,a.pasta)
