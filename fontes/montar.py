@@ -1,6 +1,6 @@
-"""Monta a edição Vidro a partir do APK Lite universal e do código GPL 1.1.38."""
+"""Monta a edição Vidro a partir do APK Lite universal e do código GPL da versão em base.json."""
 from concurrent.futures import ThreadPoolExecutor
-import copy, os, sys, tempfile, subprocess, hashlib, zipfile, shutil
+import copy, json, os, re, sys, tempfile, subprocess, hashlib, zipfile, shutil
 from pathlib import Path
 from elftools.elf.elffile import ELFFile
 from datetime import datetime, timedelta, timezone
@@ -30,11 +30,17 @@ def keys(folder):
 
 here=Path(__file__).resolve().parent
 apk,src,includes,dest=map(lambda x:Path(x).resolve(),sys.argv[1:])
-assert hashlib.sha256(apk.read_bytes()).hexdigest()=='a435ab24e07338c488c5f4531bacfa33233db2f289fb71ab9e6470546d41a793'
+base=json.loads((here/'base.json').read_text('utf8'))
+assert hashlib.sha256(apk.read_bytes()).hexdigest()==base['apk_sha256'], 'O APK não é o da versão em base.json'
+pendentes=[f.name for f in here.iterdir() if f.suffix in ('.c','.h','.inc') and re.search(rb'^(<{7}|>{7}) ',f.read_bytes(),re.M)]
+assert not pendentes, ('Conflitos por resolver',pendentes)
 assert (src/'guia.h').exists()
 dest.parent.mkdir(exist_ok=True,parents=True)
 key,cert=keys(Path(os.environ['LOCALAPPDATA'])/'BestCineGuiaLocal')
 signer=Path(shutil.which('zipalign')).parent/'lib'/'apksigner.jar'
+# Uma versão nova só entra se vier assinada pelo mesmo autor das anteriores.
+certs=subprocess.run(['java','-jar',str(signer),'verify','--print-certs',str(apk)],check=True,capture_output=True,text=True).stdout
+assert re.findall(r'certificate SHA-256 digest: (\w+)',certs)==[base['certificado_sha256']], certs
 with tempfile.TemporaryDirectory() as temp, zipfile.ZipFile(apk) as z:
     tmp=Path(temp)
     raw=tmp/'raw.apk'
@@ -82,7 +88,7 @@ with tempfile.TemporaryDirectory() as temp, zipfile.ZipFile(apk) as z:
             list(fila.map(lambda fo: run(*clang,'-c','-O2','-fPIC','-fvisibility=default','-fstack-protector-strong',
                 '-DNV_ANDROID','-DNV_TOUCH_UI','-DNV_APK_LITE','-DNDEBUG','-D_FORTIFY_SOURCE=2',
                 '-Wno-unused-result','-I',ajuda,'-I',includes,'-I',includes/'SDL2','-I',src,
-                '-DNV_VERSAO="1.1.38"',here/fo[0],'-o',fo[1]),zip(FONTES,objs)))
+                f'-DNV_VERSAO="{base["versao"]}"',here/fo[0],'-o',fo[1]),zip(FONTES,objs)))
         run(*clang,'-shared',*objs,core,sdl,'-lm','-ldl','-llog','-landroid','-lz','-lGLESv2','-lEGL',
             '-Wl,-soname,libmain.so,--no-undefined,--wrap=pthread_create,--wrap=fclose,--wrap=rename',
             '-Wl,-z,max-page-size=16384,-z,common-page-size=16384,-z,now,-z,relro','-s','-o',orig)
