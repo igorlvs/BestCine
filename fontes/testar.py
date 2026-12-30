@@ -1,7 +1,7 @@
 """Testa o manipulador SDL da versão incluída aqui com eventos sintéticos."""
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
-import tempfile, subprocess, sys
+import re, tempfile, subprocess, sys
 root=Path(__file__).resolve().parent
 orig=(root/'guia_bestcine.inc').read_text('utf8')
 event=orig[orig.index('static int bcGradeEvento('):orig.index('#include "guia_vidro.inc"')]
@@ -82,12 +82,17 @@ with tempfile.TemporaryDirectory() as tmp:
     c.write_text(mock+event+cases,'utf8')
     nota=(root/'reacao.c').read_text('utf8')
     (path/'nota_extraida.inc').write_text(nota[nota.index('static int folhaAtiva('):nota.index('int reacao_evento(const SDL_Event')],'utf8')
+    fonte=(root/'atualizacao.c').read_text('utf8')
+    partes=re.findall(r'^#define (?:AT_URL|AT_APK_SUFIXO) .*$',fonte,re.M)[:2]
+    for f in ('maisNova','textoJson','hashAntesDe','acharAnexo'):
+        partes.append(re.search(rf'^static (?:int|void) {f}\(.*?^}}$',fonte,re.M|re.S)[0])
+    (path/'atualizacao_extraida.inc').write_text('\n'.join(partes),'utf8')
     def rodar(item):
         nome,arq,extra=item
         exe=path/(nome+'.exe')
         subprocess.run([*sys.argv[1:],*extra,'-I',str(root),'-I',tmp,str(arq),'-o',str(exe)],check=True)
         return subprocess.run([str(exe)],check=True,capture_output=True,text=True,encoding='utf8').stdout
-    casos=[('nota',root/'teste_nota.c',[]),('foco',root/'teste_foco.c',[]),('mosaico',root/'teste_mosaico.c',[]),
+    casos=[('atualizacao',root/'teste_atualizacao.c',[]),('nota',root/'teste_nota.c',[]),('foco',root/'teste_foco.c',[]),('mosaico',root/'teste_mosaico.c',[]),
            ('controle',c,[]),('controle_largo',c,['-DNV_TELA_W=2340.0f'])]
     with ThreadPoolExecutor(5) as fila:
         for saida in fila.map(rodar,casos):

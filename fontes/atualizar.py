@@ -129,7 +129,7 @@ def main():
         else: print(texto)
         if not a.juntar: return 10
         feitos,conflitos=juntar(repo,base['commit'],commit,grupos['vidro'],a.pasta)
-        base.update(versao=nova,commit=commit,apk_sha256=sha)
+        base.update(versao=nova,edicao=1,commit=commit,apk_sha256=sha)
         arq_base.write_text(json.dumps(base,indent=2,ensure_ascii=False)+'\n','utf8',newline='\n')
         for f in feitos: print('Junção limpa:',f)
         for f,motivo in conflitos: print('CONFLITO:',f,'-',motivo)

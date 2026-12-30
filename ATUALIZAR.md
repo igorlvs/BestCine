@@ -35,3 +35,17 @@ python atualizar.py --juntar --relatorio ..\novidades.md
 O APK final precisa ser assinado com a chave guardada no computador do Igor. Com outra chave, o Android não instala por cima.
 
 A montagem também funciona no Linux: defina `LOCALAPPDATA` com uma pasta para a chave e deixe o clang do NDK e o `zipalign` no PATH. Um APK montado assim serve só para conferir que tudo compila.
+
+## Publicar para o app se atualizar
+
+O app consulta a [release mais recente deste repositório](https://github.com/igorlvs/BestCine/releases/latest) ao abrir, a cada 6 horas e em Ajustes, no botão Procurar atualização. Ele baixa o APK, confere o SHA-256 que o GitHub calcula e abre o instalador da TV.
+
+1. Em `fontes/base.json`, some 1 a `edicao` a cada release. Quando a base muda, o `atualizar.py` volta o número para 1. A versão fica `1.1.39.1`, `1.1.39.2` e assim por diante.
+2. Monte o APK com a chave do Igor. O `montar.py` mostra no fim a tag e o nome do arquivo.
+3. Crie a release com a tag `v1.1.39.1` e anexe `BestCine-Prisma-1.1.39.1-android-tv.apk`. O final `-android-tv.apk` é obrigatório: é por ele que a TV acha o arquivo entre os de outras plataformas.
+4. Não marque como rascunho nem pré-lançamento. O app não enxerga essas releases.
+5. O texto da release aparece no aviso da TV. Escreva as novidades em tópicos curtos. O que vier depois de um título `## Notas` fica só no GitHub.
+
+O aviso aparece sozinho uma vez por versão. As edições até a 1.1.38 ainda consultam o repositório original, então a primeira instalação de uma edição 1.1.39 é manual.
+
+`fontes/atualizacao.c` e `fontes/notasfontes.c` são cópias do original com poucas linhas próprias, marcadas com `EDICAO PRISMA`. O segundo mantém a nota do TMDB em porcentagem, como já era.

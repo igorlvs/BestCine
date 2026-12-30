@@ -8,7 +8,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization as ser
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-FONTES=('guia.c','home.c','menu.c','perfil.c','perfilsel.c','botoes.c','gfx.c','ajustes.c','agendaui.c','detail.c','reacao.c','ctxmenu.c','ctxlista.c')
+FONTES=('guia.c','home.c','menu.c','perfil.c','perfilsel.c','botoes.c','gfx.c','ajustes.c','agendaui.c','detail.c','reacao.c','ctxmenu.c','ctxlista.c','atualizacao.c','notasfontes.c')
 
 # O ícone e a faixa da TV são achados pelo conteúdo, porque o nome deles muda a cada APK.
 MARCA={'15460a8cee0b5381d04e8d515d465e426ebfbc376450e30827de3fe8eefec7fd':'icone.png','f3f14b352dd47aa9c125dad415dcddb54f251f135778994c53f68f20624f8fed':'faixa.png','0bfc6232fd75db6178b460b4224343a357e87d1391cf3bf26545a7c82bb91da2':'icone-ajustes.png'}
@@ -68,6 +68,12 @@ assert hashlib.sha256(apk.read_bytes()).hexdigest()==base['apk_sha256'], 'O APK 
 pendentes=[f.name for f in here.iterdir() if f.suffix in ('.c','.h','.inc') and re.search(rb'^(<{7}|>{7}) ',f.read_bytes(),re.M)]
 assert not pendentes, ('Conflitos por resolver',pendentes)
 assert (src/'guia.h').exists()
+# A versão desta edição é a do original mais o número da edição: 1.1.39.1, 1.1.39.2...
+# O código do Android precisa subir a cada release, ou a atualização pelo app falha.
+versao=f"{base['versao']}.{base['edicao']}"
+a,b,c=map(int,base['versao'].split('.'))
+codigo=a*10000+b*100+c
+assert 1<=base['edicao']<=99
 dest.parent.mkdir(exist_ok=True,parents=True)
 key,cert=keys(Path(os.environ['LOCALAPPDATA'])/'BestCineGuiaLocal')
 signer=Path(shutil.which('zipalign')).parent/'lib'/'apksigner.jar'
@@ -136,7 +142,7 @@ with tempfile.TemporaryDirectory() as temp, zipfile.ZipFile(apk) as z:
             list(fila.map(lambda fo: run(*clang,'-c','-O2','-fPIC','-fvisibility=default','-fstack-protector-strong',
                 '-DNV_ANDROID','-DNV_TOUCH_UI','-DNV_APK_LITE','-DNDEBUG','-D_FORTIFY_SOURCE=2',
                 '-Wno-unused-result','-I',ajuda,'-I',here,'-I',includes,'-I',includes/'SDL2','-I',src,
-                f'-DNV_VERSAO="{base["versao"]}"',here/fo[0],'-o',fo[1]),zip(FONTES,objs)))
+                f'-DNV_VERSAO="{versao}"',here/fo[0],'-o',fo[1]),zip(FONTES,objs)))
         run(*clang,'-shared',*objs,core,sdl,'-lm','-ldl','-llog','-landroid','-lz','-lGLESv2','-lEGL',
             '-Wl,-soname,libmain.so,--no-undefined,--wrap=pthread_create,--wrap=fclose,--wrap=rename',
             '-Wl,-z,max-page-size=16384,-z,common-page-size=16384,-z,now,-z,relro','-s','-o',orig)
@@ -145,7 +151,7 @@ with tempfile.TemporaryDirectory() as temp, zipfile.ZipFile(apk) as z:
             new={s.name for s in elf.get_section_by_name('.dynsym').iter_symbols() if s.name.startswith('guia_') and s['st_shndx']!='SHN_UNDEF'}
             assert exports==new, exports^new
             ui={s.name for s in elf.get_section_by_name('.dynsym').iter_symbols() if s['st_shndx']!='SHN_UNDEF'}
-            needed={'home_evento','home_desenhar','menu_evento','perfilsel_desenhar','perfil_desenhar','botao_superficie','gfx_chrome','ajustes_menu_topo','agendaui_desenhar','agendaui_evento','detail_desenhar','detail_evento','reacao_evento','reacao_detalhe_dica','ctx_abrir','ctx_evento','ctx_atualizar','ctx_desenhar','ctxlista_tomar'}
+            needed={'home_evento','home_desenhar','menu_evento','perfilsel_desenhar','perfil_desenhar','botao_superficie','gfx_chrome','ajustes_menu_topo','agendaui_desenhar','agendaui_evento','detail_desenhar','detail_evento','reacao_evento','reacao_detalhe_dica','ctx_abrir','ctx_evento','ctx_atualizar','ctx_desenhar','ctxlista_tomar','atualizacao_verificar','atualizacao_mostrar_se_houver','atualizacao_abrir','atualizacao_evento','atualizacao_desenhar','nf_texto','nf_norm100'}
             assert needed<=ui, needed-ui
             assert needed<=imports, needed-imports
             print(abi,'UI',len(ui),'símbolos,',len(ui & imports),'referenciados pelo núcleo')
@@ -160,6 +166,11 @@ with tempfile.TemporaryDirectory() as temp, zipfile.ZipFile(apk) as z:
             data=z.read(i)
             if n in ['AndroidManifest.xml','resources.arsc']:
                 data=data.replace('com.bestcine.tv'.encode('utf-16-le'),'br.bestcine.tvx'.encode('utf-16-le'))
+                if n=='AndroidManifest.xml':
+                    # Valor inteiro (tipo 0x10) do versionCode, que aparece uma vez só.
+                    velho=struct.pack('<HBBI',8,0,0x10,codigo)
+                    assert data.count(velho)==1, 'versionCode não encontrado no manifesto'
+                    data=data.replace(velho,struct.pack('<HBBI',8,0,0x10,codigo*100+base['edicao']))
                 if n=='resources.arsc':data=trocar_nome(data,b'BestCine TV',b'BestCine Prisma')
             imagem=MARCA.get(hashlib.sha256(data).hexdigest())
             if imagem:
@@ -176,4 +187,5 @@ with tempfile.TemporaryDirectory() as temp, zipfile.ZipFile(apk) as z:
         changes=[n for n in z.namelist() if not n.startswith('META-INF/') and z.read(n)!=result.read(n)]
         assert len(changes)==7,changes
         print('Alterados:', changes)
+    print('Release: tag',f'v{versao}','com o arquivo',f'BestCine-Prisma-{versao}-android-tv.apk')
     print('SHA256',hashlib.sha256(dest.read_bytes()).hexdigest())
