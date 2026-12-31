@@ -1,3 +1,4 @@
+- Vídeos de fontes HTTPS e Debrid voltam a abrir com o DNS Anti-Bloqueio ligado
 - Menu em disco com vidro liso e transparente no centro e opções translúcidas
 - A foto do perfil, no alto da tela, mostra quando está selecionada
 - Em Categorias, a roleta abre em volta do próprio disco
@@ -7,7 +8,7 @@
 - A escolha entre filmes e séries não some mais na roleta
 - O fundo da tela de perfis voltou
 - O app avisa quando sai uma versão nova
-- Correções do BestCine 1.1.39
+- Correções do BestCine 1.1.39 e 1.1.40
 
 ## Notas
 
