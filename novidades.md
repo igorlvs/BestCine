@@ -16,4 +16,4 @@ Para TV Box, Mi Box, Fire TV e Google TV: TCL (C6K+), Philips, Sony, Philco, Xia
 
 Quem tem a 1.1.38 ou a edição Vidro pode instalar por cima e manter os dados. Essa primeira instalação é manual, e as próximas chegam pelo aviso no app.
 
-Testado em um celular Android com a tela em 1920 × 1080: perfis, menu do topo, roleta, Menu em disco na tela inicial e no Mosaico, e prévia de canal ao vivo. A busca dos Ajustes foi testada em uma cópia do app forçada a se comportar como na TV. As correções ainda não foram conferidas em um Fire TV Stick. A atualização de uma edição para a seguinte só poderá ser testada quando sair a próxima.
+Testado em um celular Android com a tela em 1920 × 1080: perfis, menu do topo, roleta, Menu em disco na tela inicial e no Mosaico, e prévia de canal ao vivo. A busca dos Ajustes foi testada em uma cópia do app forçada a se comportar como na TV. Na 1.1.40.1, um filme de uma fonte HTTPS com Debrid abriu e tocou com o DNS Anti-Bloqueio em Cloudflare. As correções ainda não foram conferidas em um Fire TV Stick.
