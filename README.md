@@ -116,7 +116,7 @@ Assistir, Minha lista, Nota e Já vi, nos menus de segurar OK, passaram nos test
 <details>
 <summary>Reconstruir o APK</summary>
 
-A pasta [fontes](fontes/) tem os módulos alterados, os testes e a licença GPL v3. A base é a [revisão original 1.1.39](https://github.com/BestCine/BestCine-TV/tree/2566e9580f18f05be5c569effe2b1e88e78c0689). O script confere o hash do APK original e mantém o núcleo, os serviços de conta e os reprodutores.
+A pasta [fontes](fontes/) tem os módulos alterados, os testes e a licença GPL v3. A base é a [revisão original 1.1.40](https://github.com/BestCine/BestCine-TV/tree/171963201947909007de5759240e293258551c48). O script confere o hash do APK original e mantém o núcleo, os serviços de conta e os reprodutores.
 
 No Windows, use Python 3.12 com pyelftools e cryptography, Android NDK r27c com clang no PATH, JDK, Android Build Tools com zipalign e lib/apksigner.jar. Coloque os cabeçalhos SDL 2.30.9, SDL_image 2.8.2 e SDL_ttf 2.22.0 em includes/SDL2. A assinatura fica em `%LOCALAPPDATA%\BestCineGuiaLocal`. Em outro computador o script cria uma chave nova. Não compartilhe a chave de assinatura.
 
