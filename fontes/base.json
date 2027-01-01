@@ -1,9 +1,9 @@
 {
   "repositorio": "https://github.com/BestCine/BestCine-TV",
   "arquivo_apk": "BestCineTV-android-lite-universal.apk",
-  "versao": "1.1.40",
+  "versao": "1.1.41",
   "edicao": 1,
-  "commit": "171963201947909007de5759240e293258551c48",
-  "apk_sha256": "96ffd8abffecb407c2176a80bbdb105efb4b5cd29291207f6b7525b36e14611f",
+  "commit": "9e8e912c3bc089256243f4d648b10fcbced24632",
+  "apk_sha256": "9dce76e3fce98663fdaa47b6439f3d2a08e0a30dbaa7f3089e3a1da3cc66f564",
   "certificado_sha256": "7d8cc30008a26ed40f92fe13d3c17e3aebf2e0edb5005f3aca83352bafe97bcc"
 }
